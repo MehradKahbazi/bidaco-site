@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import AccountSidebar from "@/features/account/components/AccountSidebar";
 
 type AccountLayoutProps = {
@@ -19,7 +19,9 @@ export default function AccountLayout({ children }: AccountLayoutProps) {
         <div className="grid items-start gap-5 md:grid-cols-[230px_minmax(0,1fr)] md:grid-rows-1 lg:gap-7">
           <section className="min-w-0 md:order-2">{children}</section>
           <div className="md:order-1">
-            <AccountSidebar />
+            <Suspense>
+              <AccountSidebar />
+            </Suspense>
           </div>
         </div>
       </div>
