@@ -19,7 +19,11 @@ export default function AccountLayout({ children }: AccountLayoutProps) {
         <div className="grid items-start gap-5 md:grid-cols-[230px_minmax(0,1fr)] md:grid-rows-1 lg:gap-7">
           <section className="min-w-0 md:order-2">{children}</section>
           <div className="md:order-1">
-            <Suspense>
+            <Suspense
+              fallback={
+                <div className="h-64 animate-pulse rounded-2xl bg-[#edf4e9]" />
+              }
+            >
               <AccountSidebar />
             </Suspense>
           </div>

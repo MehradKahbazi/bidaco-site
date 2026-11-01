@@ -1,13 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import {
-  ArrowRight,
-  CalendarDays,
-  Clock3,
-  BookOpen,
-  Share2,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, Clock3, BookOpen } from "lucide-react";
+
 import ShareArticleButton from "@/features/blog/ShareArticleButton";
 
 const articles = [
@@ -56,7 +52,15 @@ type Props = {
   params: Promise<{ slug: string }>;
 };
 
-export default async function BlogArticlePage({ params }: Props) {
+export default function BlogArticlePage({ params }: Props) {
+  return (
+    <Suspense fallback={<ArticleFallback />}>
+      <BlogArticleContent params={params} />
+    </Suspense>
+  );
+}
+
+async function BlogArticleContent({ params }: Props) {
   const { slug } = await params;
   const article = articles.find((item) => item.slug === slug);
 
@@ -98,6 +102,7 @@ export default async function BlogArticlePage({ params }: Props) {
             <CalendarDays size={16} />
             {article.date}
           </span>
+
           <span className="flex items-center gap-2">
             <Clock3 size={16} />
             {article.readTime} مطالعه
@@ -164,6 +169,7 @@ export default async function BlogArticlePage({ params }: Props) {
               <div className="flex size-11 items-center justify-center rounded-xl bg-[#edf4e9] text-[#123f35]">
                 <BookOpen size={21} />
               </div>
+
               <h3 className="font-bold text-[#123f35]">مجله بیداکو</h3>
             </div>
 
@@ -185,9 +191,11 @@ export default async function BlogArticlePage({ params }: Props) {
             <h3 className="font-bold text-[#123f35]">
               دنبال محصول موردنظرت هستی؟
             </h3>
+
             <p className="mt-3 text-sm leading-7 text-gray-600">
               دسته‌بندی محصولات بیداکو را ببین و محصول مناسب خودت را پیدا کن.
             </p>
+
             <Link
               href="/categories"
               className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[#123f35]"
@@ -197,6 +205,31 @@ export default async function BlogArticlePage({ params }: Props) {
             </Link>
           </div>
         </aside>
+      </div>
+    </main>
+  );
+}
+
+function ArticleFallback() {
+  return (
+    <main className="min-h-screen animate-pulse bg-[#fffefb]">
+      <div className="mx-auto max-w-7xl px-4 pt-7 sm:px-6 lg:px-8">
+        <div className="h-4 w-48 rounded bg-[#edf4e9]" />
+      </div>
+
+      <div className="mx-auto max-w-4xl px-4 pb-8 pt-10 text-center sm:px-6 sm:pt-14">
+        <div className="mx-auto h-8 w-28 rounded-full bg-[#edf4e9]" />
+        <div className="mx-auto mt-6 h-10 max-w-2xl rounded bg-[#edf4e9]" />
+        <div className="mx-auto mt-4 h-5 max-w-xl rounded bg-[#edf4e9]" />
+        <div className="mx-auto mt-7 h-4 w-40 rounded bg-[#edf4e9]" />
+      </div>
+
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+        <div className="aspect-[16/9] rounded-3xl bg-[#edf4e9]" />
+      </div>
+
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="h-64 rounded-2xl bg-[#edf4e9]" />
       </div>
     </main>
   );

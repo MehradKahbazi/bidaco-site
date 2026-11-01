@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, Package } from "lucide-react";
 
@@ -8,9 +9,15 @@ type OrderDetailsPageProps = {
   params: Promise<{ id: string }>;
 };
 
-export default async function OrderDetailsPage({
-  params,
-}: OrderDetailsPageProps) {
+export default function OrderDetailsPage({ params }: OrderDetailsPageProps) {
+  return (
+    <Suspense fallback={<OrderDetailsFallback />}>
+      <OrderDetailsContent params={params} />
+    </Suspense>
+  );
+}
+
+async function OrderDetailsContent({ params }: OrderDetailsPageProps) {
   const { id } = await params;
 
   if (id !== mockOrderDetails.id) {
@@ -40,4 +47,15 @@ export default async function OrderDetailsPage({
   }
 
   return <OrderDetails order={mockOrderDetails} />;
+}
+
+function OrderDetailsFallback() {
+  return (
+    <div className="animate-pulse space-y-5">
+      <div className="h-8 w-36 rounded-lg bg-[#edf4e9]" />
+      <div className="h-48 rounded-2xl bg-[#edf4e9]" />
+      <div className="h-64 rounded-2xl bg-[#edf4e9]" />
+      <div className="h-56 rounded-2xl bg-[#edf4e9]" />
+    </div>
+  );
 }

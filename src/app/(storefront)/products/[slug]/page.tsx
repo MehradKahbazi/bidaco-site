@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import ProductGallery from "@/features/products/components/ProductGallery";
@@ -31,7 +32,15 @@ export async function generateMetadata({
   };
 }
 
-export default async function ProductPage({ params }: ProductPageProps) {
+export default function ProductPage({ params }: ProductPageProps) {
+  return (
+    <Suspense fallback={<ProductPageFallback />}>
+      <ProductPageContent params={params} />
+    </Suspense>
+  );
+}
+
+async function ProductPageContent({ params }: ProductPageProps) {
   const { slug } = await params;
   const product = productDetails[slug];
 
@@ -84,6 +93,30 @@ export default async function ProductPage({ params }: ProductPageProps) {
         <div className="mt-10 border-t border-[#eae9e3] pt-8 sm:mt-14 sm:pt-10">
           <RelatedProducts products={product.relatedProducts} />
         </div>
+      </div>
+    </main>
+  );
+}
+
+function ProductPageFallback() {
+  return (
+    <main
+      dir="rtl"
+      className="min-h-screen animate-pulse bg-[#fffefb] pb-36 md:pb-12"
+    >
+      <div className="mx-auto max-w-[1170px] px-4 py-5 sm:px-6 sm:py-8 lg:py-10">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 md:gap-8 lg:gap-12">
+          <div className="aspect-square rounded-2xl bg-[#edf4e9]" />
+
+          <div className="space-y-5">
+            <div className="h-8 w-3/4 rounded-lg bg-[#edf4e9]" />
+            <div className="h-5 w-1/2 rounded-lg bg-[#edf4e9]" />
+            <div className="h-24 rounded-xl bg-[#edf4e9]" />
+            <div className="h-12 rounded-xl bg-[#edf4e9]" />
+          </div>
+        </div>
+
+        <div className="mt-12 h-40 rounded-2xl bg-[#edf4e9]" />
       </div>
     </main>
   );
