@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import {
   FileText,
@@ -73,21 +74,21 @@ const sections = [
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-[#fffefb]">
+    <main className="min-h-screen w-full overflow-x-clip bg-[#fffefb]">
       {/* Hero */}
       <section className="border-b border-[#eae9e3] bg-[#edf4e9]">
-        <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
           <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-medium text-[#123f35]">
-              <FileText size={17} />
+            <span className="inline-flex max-w-full items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-medium text-[#123f35] sm:px-4 sm:text-sm">
+              <FileText size={17} className="shrink-0" />
               اطلاعات حقوقی
             </span>
 
-            <h1 className="mt-5 text-3xl font-black leading-relaxed text-[#123f35] sm:text-4xl">
+            <h1 className="mt-5 break-words text-2xl font-black leading-relaxed text-[#123f35] sm:text-4xl">
               قوانین و شرایط استفاده
             </h1>
 
-            <p className="mt-4 max-w-2xl text-sm leading-8 text-gray-600 sm:text-base">
+            <p className="mt-3 max-w-2xl text-sm leading-8 text-gray-600 sm:mt-4 sm:text-base">
               لطفاً پیش از استفاده از خدمات بیداکو، شرایط و قوانین زیر را مطالعه
               کنید.
             </p>
@@ -96,24 +97,27 @@ export default function TermsPage() {
       </section>
 
       {/* Content */}
-      <section className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[250px_minmax(0,1fr)] lg:px-8">
+      <section className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 py-8 sm:px-6 sm:py-12 lg:grid-cols-[250px_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-14">
         {/* Table of contents */}
-        <aside className="h-fit rounded-2xl border border-[#eae9e3] bg-white p-5 lg:sticky lg:top-24">
-          <h2 className="mb-4 font-bold text-[#123f35]">فهرست مطالب</h2>
+        <aside className="h-fit min-w-0 rounded-xl border border-[#eae9e3] bg-white p-4 sm:rounded-2xl sm:p-5 lg:sticky lg:top-24">
+          <h2 className="mb-3 text-sm font-bold text-[#123f35] sm:mb-4 sm:text-base">
+            فهرست مطالب
+          </h2>
 
-          <nav className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+          <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
             {sections.map((section) => (
               <a
                 key={section.id}
                 href={`#${section.id}`}
-                className="shrink-0 rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-[#edf4e9] hover:text-[#123f35]"
+                className="flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#f6f6f1] px-3 py-2.5 text-xs text-gray-600 transition hover:bg-[#edf4e9] hover:text-[#123f35] sm:text-sm lg:w-full lg:bg-transparent"
               >
                 {section.title}
               </a>
             ))}
+
             <a
               href="#support"
-              className="shrink-0 rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-[#edf4e9] hover:text-[#123f35]"
+              className="flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-lg bg-[#f6f6f1] px-3 py-2.5 text-xs text-gray-600 transition hover:bg-[#edf4e9] hover:text-[#123f35] sm:text-sm lg:w-full lg:bg-transparent"
             >
               ارتباط با پشتیبانی
             </a>
@@ -122,15 +126,15 @@ export default function TermsPage() {
 
         {/* Terms sections */}
         <div className="min-w-0">
-          <div className="mb-6 rounded-2xl border border-[#eae9e3] bg-white p-5 sm:p-7">
-            <p className="text-sm leading-8 text-gray-600">
+          <div className="mb-5 rounded-xl border border-[#eae9e3] bg-white p-4 sm:mb-6 sm:rounded-2xl sm:p-7">
+            <p className="break-words text-sm leading-8 text-gray-600">
               این صفحه چارچوب کلی استفاده از خدمات فروشگاه اینترنتی بیداکو را
               توضیح می‌دهد. پیش از انتشار نهایی، لازم است مفاد آن با فرایندهای
               واقعی فروشگاه و الزامات قانونی مربوط به کسب‌وکار تطبیق داده شود.
             </p>
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-4 sm:space-y-5">
             {sections.map((section) => {
               const Icon = section.icon;
 
@@ -138,23 +142,23 @@ export default function TermsPage() {
                 <section
                   key={section.id}
                   id={section.id}
-                  className="scroll-mt-28 rounded-2xl border border-[#eae9e3] bg-white p-5 sm:p-7"
+                  className="scroll-mt-24 min-w-0 rounded-xl border border-[#eae9e3] bg-white p-4 sm:scroll-mt-28 sm:rounded-2xl sm:p-7"
                 >
-                  <div className="mb-5 flex items-center gap-3">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#edf4e9] text-[#123f35]">
-                      <Icon size={21} />
+                  <div className="mb-4 flex min-w-0 items-center gap-3 sm:mb-5">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#edf4e9] text-[#123f35] sm:size-11">
+                      <Icon size={20} />
                     </span>
 
-                    <h2 className="text-base font-bold text-[#123f35] sm:text-lg">
+                    <h2 className="min-w-0 break-words text-sm font-bold leading-7 text-[#123f35] sm:text-lg">
                       {section.title}
                     </h2>
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-3 sm:space-y-4">
                     {section.content.map((paragraph, index) => (
                       <p
                         key={index}
-                        className="text-sm leading-8 text-gray-600"
+                        className="break-words text-justify text-sm leading-8 text-gray-600"
                       >
                         {paragraph}
                       </p>
@@ -168,16 +172,18 @@ export default function TermsPage() {
           {/* Support */}
           <section
             id="support"
-            className="mt-6 scroll-mt-28 rounded-2xl bg-[#123f35] p-6 sm:p-8"
+            className="mt-5 scroll-mt-24 rounded-xl bg-[#123f35] p-4 sm:mt-6 sm:scroll-mt-28 sm:rounded-2xl sm:p-8"
           >
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+            <div className="flex flex-col gap-5 sm:gap-6 md:flex-row md:items-center md:justify-between">
+              <div className="min-w-0">
                 <div className="flex items-center gap-2 text-white">
-                  <Headphones size={21} />
-                  <h2 className="font-bold">سؤالی درباره قوانین دارید؟</h2>
+                  <Headphones size={21} className="shrink-0" />
+                  <h2 className="text-sm font-bold leading-7 sm:text-base">
+                    سؤالی درباره قوانین دارید؟
+                  </h2>
                 </div>
 
-                <p className="mt-3 text-sm leading-7 text-white/70">
+                <p className="mt-2 text-sm leading-7 text-white/70">
                   برای دریافت راهنمایی بیشتر با تیم پشتیبانی بیداکو در ارتباط
                   باشید.
                 </p>
@@ -185,7 +191,7 @@ export default function TermsPage() {
 
               <Link
                 href="/contact"
-                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#123f35] transition hover:bg-[#edf4e9]"
+                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-bold text-[#123f35] transition hover:bg-[#edf4e9] sm:w-auto"
               >
                 تماس با ما
               </Link>

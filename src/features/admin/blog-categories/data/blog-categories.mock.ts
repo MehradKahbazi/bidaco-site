@@ -1,0 +1,55 @@
+import type { AdminBlogCategory } from "../types/blog-category.types";
+
+export const mockBlogCategories: AdminBlogCategory[] = [
+  {
+    id: "BC-1001",
+    title: "راهنمای خرید",
+    slug: "buying-guides",
+    description: "راهنماها و نکات کاربردی برای انتخاب و خرید محصولات کاغذی.",
+    status: "active",
+    postCount: 8,
+    createdAt: "۱۴۰۵/۰۶/۱۰",
+    updatedAt: "۱۴۰۵/۰۷/۲۰",
+  },
+  {
+    id: "BC-1002",
+    title: "آموزش و کاربرد",
+    slug: "tutorials",
+    description:
+      "آموزش‌های کاربردی درباره استفاده از انواع کاغذ و محصولات مرتبط.",
+    status: "active",
+    postCount: 12,
+    createdAt: "۱۴۰۵/۰۶/۱۲",
+    updatedAt: "۱۴۰۵/۰۷/۲۲",
+  },
+  {
+    id: "BC-1003",
+    title: "دنیای کاغذ",
+    slug: "paper-world",
+    description: "مطالب جذاب درباره صنعت کاغذ، جنس‌ها و ویژگی‌های آن‌ها.",
+    status: "active",
+    postCount: 5,
+    createdAt: "۱۴۰۵/۰۶/۱۵",
+    updatedAt: "۱۴۰۵/۰۷/۱۸",
+  },
+  {
+    id: "BC-1004",
+    title: "اخبار و مطالب",
+    slug: "news",
+    description: "آخرین اخبار، اطلاعیه‌ها و مطالب مرتبط با محصولات و مجموعه.",
+    status: "inactive",
+    postCount: 3,
+    createdAt: "۱۴۰۵/۰۶/۲۰",
+    updatedAt: "۱۴۰۵/۰۷/۱۰",
+  },
+  {
+    id: "BC-1005",
+    title: "ایده‌های خلاقانه",
+    slug: "creative-ideas",
+    description: "ایده‌هایی برای استفاده خلاقانه از کاغذ در کارهای روزمره.",
+    status: "active",
+    postCount: 0,
+    createdAt: "۱۴۰۵/۰۷/۰۱",
+    updatedAt: "۱۴۰۵/۰۷/۰۱",
+  },
+];
