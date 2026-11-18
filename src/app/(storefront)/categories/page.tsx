@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, LayoutGrid } from "lucide-react";
@@ -5,11 +6,24 @@ import { ArrowLeft, LayoutGrid } from "lucide-react";
 import { getCategories } from "@/features/categories/api/categories.api";
 
 /**
- * Renders the page containing all active product categories.
+ * Renders the categories route with a Suspense boundary.
  *
- * @returns The categories listing page.
+ * @returns The categories page.
  */
-export default async function CategoriesPage() {
+export default function CategoriesPage() {
+  return (
+    <Suspense fallback={<CategoriesPageSkeleton />}>
+      <CategoriesPageContent />
+    </Suspense>
+  );
+}
+
+/**
+ * Fetches and displays all active categories.
+ *
+ * @returns The categories page content.
+ */
+async function CategoriesPageContent() {
   let categories;
 
   try {
@@ -120,10 +134,10 @@ function CategoriesHero() {
 }
 
 /**
- * Displays the heading and active category count.
+ * Displays the categories section heading and active category count.
  *
  * @param props - Heading component properties.
- * @param props.count - Number of categories returned by the API.
+ * @param props.count - Number of active categories.
  * @returns The categories section heading.
  */
 function CategoriesSectionHeading({ count }: { count: number }) {
@@ -141,5 +155,41 @@ function CategoriesSectionHeading({ count }: { count: number }) {
         {new Intl.NumberFormat("fa-IR").format(count)} دسته‌بندی
       </span>
     </div>
+  );
+}
+
+/**
+ * Displays a loading skeleton while category data is being fetched.
+ *
+ * @returns The categories page loading skeleton.
+ */
+function CategoriesPageSkeleton() {
+  return (
+    <main
+      dir="rtl"
+      className="mx-auto min-h-screen max-w-7xl animate-pulse px-4 py-8 sm:px-6 lg:px-8"
+    >
+      <div className="h-48 rounded-3xl bg-[#edf4e9] sm:h-56" />
+
+      <div className="mb-7 mt-10 space-y-3">
+        <div className="h-6 w-40 rounded bg-[#edf4e9]" />
+        <div className="h-4 w-64 rounded bg-[#edf4e9]" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, index) => (
+          <div
+            key={index}
+            className="overflow-hidden rounded-2xl border border-[#eae9e3]"
+          >
+            <div className="aspect-[4/3] bg-[#edf4e9]" />
+            <div className="space-y-3 p-5">
+              <div className="h-4 w-2/3 rounded bg-[#edf4e9]" />
+              <div className="h-3 w-full rounded bg-[#edf4e9]" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </main>
   );
 }
