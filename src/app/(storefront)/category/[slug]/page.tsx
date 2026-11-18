@@ -3,49 +3,92 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 
 import CategoryPageContent from "@/features/categories/components/CategoryPageContent";
+import { getCategoryBySlug } from "@/features/categories/api/categories.api";
 import { categoryPages } from "@/features/categories/data/category-data";
 
+/**
+ * Props received by the category route.
+ */
 type CategoryPageProps = {
+  /** Dynamic route parameters. */
   params: Promise<{ slug: string }>;
 };
 
+/**
+ * Generates metadata for a category page using backend category data.
+ *
+ * @param params - Dynamic category route parameters.
+ * @returns SEO metadata for the requested category.
+ */
 export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const category = categoryPages[slug];
+  const category = await getCategoryBySlug(slug);
 
   if (!category) {
     return {
-      title: "دسته‌بندی پیدا نشد | کاغذفا",
+      title: "دسته‌بندی پیدا نشد | بیداکو",
     };
   }
 
   return {
-    title: `${category.title} | کاغذفا`,
-    description: category.description,
+    title: `${category.name} | بیداکو`,
+    description: category.description ?? undefined,
   };
 }
 
-export default function CategoryPage({ params }: CategoryPageProps) {
+/**
+ * Renders the category route with its loading fallback.
+ *
+ * @param props - Category route properties.
+ * @returns The category page.
+ */
+export default function CategoryPage(props: CategoryPageProps) {
   return (
     <Suspense fallback={<CategoryPageFallback />}>
-      <CategoryPageContentWrapper params={params} />
+      <CategoryPageContentWrapper params={props.params} />
     </Suspense>
   );
 }
 
+/**
+ * Fetches category details and prepares the existing category page component.
+ *
+ * @remarks
+ * Product data remains mock data until the Product API is implemented.
+ *
+ * @param params - Dynamic category route parameters.
+ * @returns The existing category page content.
+ */
 async function CategoryPageContentWrapper({ params }: CategoryPageProps) {
   const { slug } = await params;
-  const category = categoryPages[slug];
+  const category = await getCategoryBySlug(slug);
 
   if (!category) {
     notFound();
   }
 
-  return <CategoryPageContent category={category} />;
+  const mockCategory = categoryPages[slug];
+
+  return (
+    <CategoryPageContent
+      category={{
+        slug: category.slug,
+        title: category.name,
+        description: category.description ?? "",
+        image: category.image || mockCategory?.image || "/images/cat-copy.jpg",
+        products: mockCategory?.products ?? [],
+      }}
+    />
+  );
 }
 
+/**
+ * Displays a skeleton while the category page is being rendered.
+ *
+ * @returns Category page loading skeleton.
+ */
 function CategoryPageFallback() {
   return (
     <main className="mx-auto max-w-7xl animate-pulse px-4 py-8 sm:px-6 lg:px-8">

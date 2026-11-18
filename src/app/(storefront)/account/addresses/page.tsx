@@ -1,45 +1,58 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapPinned, Plus } from "lucide-react";
+import { MapPinned, Plus, RefreshCw } from "lucide-react";
 
 import AddressCard from "@/features/account/components/AddressCard";
 import AddressForm from "@/features/account/components/AddressForm";
-import EmptyState from "@/features/shared/components/EmptyState";
 import DeleteAddressModal from "@/features/account/components/DeleteAddressModal";
+
+import {
+  useAddresses,
+  useCreateAddress,
+  useDeleteAddress,
+  useSetDefaultAddress,
+  useUpdateAddress,
+} from "@/features/account/hooks/addresses.queries";
 
 import type {
   AddressFormValues,
   UserAddress,
 } from "@/features/account/types/address.types";
 
-const initialAddresses: UserAddress[] = [
-  {
-    id: "address-1",
-    title: "خانه",
-    recipientName: "مهراد",
-    mobile: "09120000000",
-    province: "البرز",
-    city: "کرج",
-    address: "خیابان نمونه، کوچه بهار، پلاک ۱۲، واحد ۳",
-    postalCode: "1234567890",
-    isDefault: true,
-  },
-  {
-    id: "address-2",
-    title: "محل کار",
-    recipientName: "مهراد",
-    mobile: "09120000000",
-    province: "تهران",
-    city: "تهران",
-    address: "خیابان نمونه، ساختمان اداری، طبقه دوم",
-    postalCode: "1234567891",
-    isDefault: false,
-  },
-];
+/**
+ * Converts an unknown request error into a user-readable Persian message.
+ *
+ * @param error - Error returned by a query or mutation.
+ * @returns A readable error message.
+ */
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
 
+  return "خطایی در ارتباط با سرور رخ داد. لطفاً دوباره تلاش کنید.";
+}
+
+/**
+ * Renders the authenticated user's saved address management page.
+ *
+ * @remarks
+ * Address data is loaded and persisted through the account address API.
+ * The page does not keep a separate local copy of the address list.
+ *
+ * When the address form is open, the address list and empty state are hidden.
+ *
+ * @returns The address management interface.
+ */
 export default function AddressesPage() {
-  const [addresses, setAddresses] = useState<UserAddress[]>(initialAddresses);
+  const addressesQuery = useAddresses();
+
+  const createAddressMutation = useCreateAddress();
+  const updateAddressMutation = useUpdateAddress();
+  const deleteAddressMutation = useDeleteAddress();
+  const setDefaultAddressMutation = useSetDefaultAddress();
+
   const [editingAddress, setEditingAddress] = useState<UserAddress | null>(
     null,
   );
@@ -48,7 +61,19 @@ export default function AddressesPage() {
   );
   const [isCreating, setIsCreating] = useState(false);
   const [notice, setNotice] = useState("");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
+  const addresses = addressesQuery.data ?? [];
+
+  const isSaving =
+    createAddressMutation.isPending || updateAddressMutation.isPending;
+
+  const isFormOpen = isCreating || editingAddress !== null;
+
+  /**
+   * Automatically clears success messages after three seconds.
+   */
   useEffect(() => {
     if (!notice) return;
 
@@ -59,96 +84,142 @@ export default function AddressesPage() {
     return () => clearTimeout(timeout);
   }, [notice]);
 
-  function handleSave(values: AddressFormValues) {
-    if (editingAddress) {
-      setAddresses((current) =>
-        current.map((address) =>
-          address.id === editingAddress.id
-            ? { ...address, ...values }
-            : address,
-        ),
-      );
+  /**
+   * Saves a new address or updates the address currently being edited.
+   *
+   * @param values - Validated values submitted by the address form.
+   */
+  async function handleSave(values: AddressFormValues) {
+    setSaveError(null);
+    setActionError(null);
 
-      setNotice("تغییرات آدرس اعمال شد.");
-      setEditingAddress(null);
-      return;
+    try {
+      if (editingAddress) {
+        await updateAddressMutation.mutateAsync({
+          id: editingAddress.id,
+          values,
+        });
+
+        setNotice("تغییرات آدرس با موفقیت ذخیره شد.");
+        setEditingAddress(null);
+        return;
+      }
+
+      await createAddressMutation.mutateAsync(values);
+
+      setNotice("آدرس جدید با موفقیت اضافه شد.");
+      setIsCreating(false);
+    } catch (error) {
+      setSaveError(getErrorMessage(error));
     }
-
-    const newAddress: UserAddress = {
-      ...values,
-      id: crypto.randomUUID(),
-      isDefault: addresses.length === 0,
-    };
-
-    setAddresses((current) => [...current, newAddress]);
-    setNotice("آدرس جدید اضافه شد.");
-    setIsCreating(false);
   }
 
-  function handleDelete(id: string) {
+  /**
+   * Opens the deletion confirmation modal for the selected address.
+   *
+   * @param id - Numeric ID of the address to delete.
+   */
+  function handleDelete(id: number) {
     const target = addresses.find((address) => address.id === id);
 
     if (!target) return;
 
+    setActionError(null);
     setAddressToDelete(target);
   }
 
-  function confirmDelete() {
-    if (!addressToDelete) return;
+  /**
+   * Deletes the address selected in the confirmation modal.
+   *
+   * @remarks
+   * The backend is responsible for promoting another address when
+   * the deleted address was the default address.
+   */
+  async function confirmDelete() {
+    if (!addressToDelete || deleteAddressMutation.isPending) return;
 
-    const target = addressToDelete;
+    setActionError(null);
 
-    setAddresses((current) => {
-      const remaining = current.filter((address) => address.id !== target.id);
+    try {
+      await deleteAddressMutation.mutateAsync(addressToDelete.id);
 
-      if (target.isDefault && remaining.length > 0) {
-        return remaining.map((address, index) => ({
-          ...address,
-          isDefault: index === 0,
-        }));
+      setAddressToDelete(null);
+      setNotice("آدرس با موفقیت حذف شد.");
+
+      if (editingAddress?.id === addressToDelete.id) {
+        setEditingAddress(null);
       }
-
-      return remaining;
-    });
-
-    if (editingAddress?.id === target.id) {
-      setEditingAddress(null);
+    } catch (error) {
+      setActionError(getErrorMessage(error));
     }
-
-    setAddressToDelete(null);
-    setNotice("آدرس حذف شد.");
   }
 
+  /**
+   * Closes the deletion confirmation modal without deleting the address.
+   */
   function cancelDelete() {
+    if (deleteAddressMutation.isPending) return;
+
     setAddressToDelete(null);
   }
 
-  function handleSetDefault(id: string) {
-    setAddresses((current) =>
-      current.map((address) => ({
-        ...address,
-        isDefault: address.id === id,
-      })),
-    );
+  /**
+   * Makes the selected address the user's default address.
+   *
+   * @param id - Numeric ID of the address to make default.
+   */
+  async function handleSetDefault(id: number) {
+    setActionError(null);
+    setNotice("");
 
-    setNotice("آدرس پیش‌فرض تغییر کرد.");
+    try {
+      await setDefaultAddressMutation.mutateAsync(id);
+      setNotice("آدرس پیش‌فرض با موفقیت تغییر کرد.");
+    } catch (error) {
+      setActionError(getErrorMessage(error));
+    }
   }
 
+  /**
+   * Opens the form for creating a new address.
+   */
   function startCreating() {
     setEditingAddress(null);
+    setSaveError(null);
+    setActionError(null);
     setNotice("");
     setIsCreating(true);
   }
 
+  /**
+   * Opens the form for editing an existing address.
+   *
+   * @param address - Address selected for editing.
+   */
   function startEditing(address: UserAddress) {
     setIsCreating(false);
+    setSaveError(null);
+    setActionError(null);
     setNotice("");
     setEditingAddress(address);
   }
 
+  /**
+   * Closes the address form and clears its current mode.
+   */
   function cancelForm() {
+    if (isSaving) return;
+
     setIsCreating(false);
     setEditingAddress(null);
+    setSaveError(null);
+  }
+
+  /**
+   * Retries loading the address list after a query failure.
+   */
+  function retryLoadingAddresses() {
+    void addressesQuery.refetch();
   }
 
   return (
@@ -168,7 +239,7 @@ export default function AddressesPage() {
           </div>
         </div>
 
-        {!isCreating && !editingAddress && (
+        {!isFormOpen && (
           <button
             type="button"
             onClick={startCreating}
@@ -180,66 +251,114 @@ export default function AddressesPage() {
         )}
       </section>
 
-      <div
-        className={`transition-opacity duration-500 ${
-          notice ? "opacity-100" : "pointer-events-none opacity-0"
-        }`}
-        role="status"
-        aria-live="polite"
-      >
-        <p className="rounded-xl bg-[#edf4e9] p-3 text-sm text-[#123f35]">
-          {notice || "\u00A0"}
+      {notice && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-xl bg-[#edf4e9] p-3 text-sm text-[#123f35]"
+        >
+          {notice}
         </p>
-      </div>
+      )}
 
-      {(isCreating || editingAddress) && (
+      {actionError && (
+        <p
+          role="alert"
+          className="rounded-xl bg-red-50 p-3 text-sm text-red-700"
+        >
+          {actionError}
+        </p>
+      )}
+
+      {isFormOpen && (
         <AddressForm
           key={editingAddress?.id ?? "new-address"}
           initialAddress={editingAddress}
           onSave={handleSave}
           onCancel={cancelForm}
+          isSubmitting={isSaving}
+          error={saveError}
         />
       )}
 
-      {addresses.length > 0 ? (
-        <section className="grid gap-4 xl:grid-cols-2">
-          {addresses.map((address) => (
-            <AddressCard
-              key={address.id}
-              address={address}
-              onEdit={startEditing}
-              onDelete={handleDelete}
-              onSetDefault={handleSetDefault}
-            />
-          ))}
-        </section>
-      ) : (
-        !isCreating && (
-          <EmptyState
-            icon={MapPinned}
-            title="هنوز آدرسی ثبت نکردی"
-            description="برای ثبت سفارش، ابتدا یک آدرس ارسال اضافه کن تا سفارش‌هایت به مقصد موردنظرت ارسال شوند."
-            actionLabel="ثبت اولین آدرس"
-            actionHref="#add-address"
-          />
-        )
-      )}
+      {!isFormOpen &&
+        (addressesQuery.isPending ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex min-h-48 items-center justify-center rounded-2xl border border-[#eae9e3] bg-white"
+          >
+            <div className="flex items-center gap-3 text-sm text-gray-500">
+              <span className="size-5 animate-spin rounded-full border-2 border-[#123f35] border-t-transparent" />
+              در حال دریافت آدرس‌ها...
+            </div>
+          </div>
+        ) : addressesQuery.isError ? (
+          <div
+            role="alert"
+            className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-red-100 bg-white px-5 py-10 text-center"
+          >
+            <p className="text-sm leading-7 text-red-700">
+              {getErrorMessage(addressesQuery.error)}
+            </p>
 
-      {addresses.length === 0 && !isCreating && (
-        <button
-          id="add-address"
-          type="button"
-          onClick={startCreating}
-          className="sr-only"
-        >
-          افزودن آدرس
-        </button>
-      )}
+            <button
+              type="button"
+              onClick={retryLoadingAddresses}
+              disabled={addressesQuery.isFetching}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5144] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw
+                size={16}
+                className={addressesQuery.isFetching ? "animate-spin" : ""}
+              />
+              تلاش مجدد
+            </button>
+          </div>
+        ) : addresses.length > 0 ? (
+          <section className="grid gap-4 xl:grid-cols-2">
+            {addresses.map((address) => (
+              <AddressCard
+                key={address.id}
+                address={address}
+                onEdit={startEditing}
+                onDelete={handleDelete}
+                onSetDefault={handleSetDefault}
+              />
+            ))}
+          </section>
+        ) : (
+          <section className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#d9ded5] bg-white px-5 py-12 text-center">
+            <div className="flex size-16 items-center justify-center rounded-2xl bg-[#edf4e9] text-[#123f35]">
+              <MapPinned size={30} />
+            </div>
+
+            <h3 className="mt-5 text-base font-bold text-[#123f35]">
+              هنوز آدرسی ثبت نکردی
+            </h3>
+
+            <p className="mt-2 max-w-md text-sm leading-7 text-gray-500">
+              برای ثبت سفارش، ابتدا یک آدرس ارسال اضافه کن تا سفارش‌هایت به مقصد
+              موردنظرت ارسال شوند.
+            </p>
+
+            <button
+              type="button"
+              onClick={startCreating}
+              className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-[#123f35] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5144]"
+            >
+              <Plus size={18} />
+              ثبت اولین آدرس
+            </button>
+          </section>
+        ))}
+
       <DeleteAddressModal
         isOpen={!!addressToDelete}
-        addressTitle={addressToDelete?.title}
+        addressTitle={addressToDelete?.title ?? undefined}
         onConfirm={confirmDelete}
         onClose={cancelDelete}
+        isPending={deleteAddressMutation.isPending}
       />
     </div>
   );

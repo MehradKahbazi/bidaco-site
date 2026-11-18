@@ -2,18 +2,34 @@
 
 import { MapPin, Trash2, X } from "lucide-react";
 
+/**
+ * Defines the properties required by the address deletion modal.
+ */
 type DeleteAddressModalProps = {
+  /** Controls whether the modal is visible. */
   isOpen: boolean;
+  /** Optional title of the address being deleted. */
   addressTitle?: string;
+  /** Confirms the deletion request. */
   onConfirm: () => void;
+  /** Closes the modal without deleting the address. */
   onClose: () => void;
+  /** Indicates whether the deletion request is currently running. */
+  isPending?: boolean;
 };
 
+/**
+ * Displays a confirmation dialog before deleting a saved address.
+ *
+ * @param props - Modal visibility, address title, and action callbacks.
+ * @returns The address deletion confirmation dialog.
+ */
 export default function DeleteAddressModal({
   isOpen,
   addressTitle,
   onConfirm,
   onClose,
+  isPending = false,
 }: DeleteAddressModalProps) {
   return (
     <div
@@ -24,7 +40,9 @@ export default function DeleteAddressModal({
           : "invisible pointer-events-none opacity-0"
       }`}
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !isPending) {
+          onClose();
+        }
       }}
     >
       <div
@@ -46,8 +64,9 @@ export default function DeleteAddressModal({
           <button
             type="button"
             onClick={onClose}
+            disabled={isPending}
             aria-label="بستن"
-            className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
+            className="rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={20} />
           </button>
@@ -76,7 +95,8 @@ export default function DeleteAddressModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-11 flex-1 rounded-xl border border-[#eae9e3] text-sm font-bold text-[#123f35] transition hover:bg-gray-50"
+            disabled={isPending}
+            className="h-11 flex-1 rounded-xl border border-[#eae9e3] text-sm font-bold text-[#123f35] transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             انصراف
           </button>
@@ -84,9 +104,10 @@ export default function DeleteAddressModal({
           <button
             type="button"
             onClick={onConfirm}
-            className="h-11 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white transition hover:bg-red-700"
+            disabled={isPending}
+            className="h-11 flex-1 rounded-xl bg-red-600 text-sm font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            حذف آدرس
+            {isPending ? "در حال حذف..." : "حذف آدرس"}
           </button>
         </div>
       </div>

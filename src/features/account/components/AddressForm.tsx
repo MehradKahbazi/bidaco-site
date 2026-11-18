@@ -3,12 +3,25 @@
 import type { FormEvent } from "react";
 import type { AddressFormValues, UserAddress } from "../types/address.types";
 
+/**
+ * Defines the properties required by the address form.
+ */
 type AddressFormProps = {
+  /** Address being edited; null or undefined means create mode. */
   initialAddress?: UserAddress | null;
-  onSave: (values: AddressFormValues) => void;
+  /** Saves the submitted address values. */
+  onSave: (values: AddressFormValues) => void | Promise<void>;
+  /** Closes the form without saving. */
   onCancel: () => void;
+  /** Indicates whether a save request is currently running. */
+  isSubmitting?: boolean;
+  /** Error message to display when the save request fails. */
+  error?: string | null;
 };
 
+/**
+ * Describes the text input fields displayed in the address form.
+ */
 const fields = [
   {
     name: "title",
@@ -34,7 +47,12 @@ const fields = [
     placeholder: "استان محل سکونت",
     required: true,
   },
-  { name: "city", label: "شهر", placeholder: "شهر محل سکونت", required: true },
+  {
+    name: "city",
+    label: "شهر",
+    placeholder: "شهر محل سکونت",
+    required: true,
+  },
   {
     name: "postalCode",
     label: "کد پستی",
@@ -43,13 +61,28 @@ const fields = [
   },
 ] as const;
 
+/**
+ * Renders a form for creating or editing a delivery address.
+ *
+ * @param props - Initial address, callbacks, and request state.
+ * @returns The address form interface.
+ */
 export default function AddressForm({
   initialAddress,
   onSave,
   onCancel,
+  isSubmitting = false,
+  error,
 }: AddressFormProps) {
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  /**
+   * Validates and submits the address form values.
+   *
+   * @param event - Native form submission event.
+   */
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (isSubmitting) return;
 
     const formData = new FormData(event.currentTarget);
 
@@ -63,7 +96,7 @@ export default function AddressForm({
       postalCode: String(formData.get("postalCode") ?? "").trim(),
     };
 
-    onSave(values);
+    await onSave(values);
   }
 
   return (
@@ -92,6 +125,7 @@ export default function AddressForm({
               placeholder={field.placeholder}
               required={field.required}
               autoComplete="off"
+              disabled={isSubmitting}
               inputMode={
                 field.name === "mobile" || field.name === "postalCode"
                   ? "numeric"
@@ -116,7 +150,7 @@ export default function AddressForm({
                   ? "ltr"
                   : "rtl"
               }
-              className="w-full rounded-xl border border-[#eae9e3] bg-[#fffefb] px-4 py-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#123f35] focus:ring-2 focus:ring-[#123f35]/10"
+              className="w-full rounded-xl border border-[#eae9e3] bg-[#fffefb] px-4 py-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#123f35] focus:ring-2 focus:ring-[#123f35]/10 disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
         ))}
@@ -135,26 +169,42 @@ export default function AddressForm({
             defaultValue={initialAddress?.address ?? ""}
             required
             rows={3}
+            disabled={isSubmitting}
             placeholder="خیابان، کوچه، پلاک و واحد"
-            className="w-full resize-y rounded-xl border border-[#eae9e3] bg-[#fffefb] px-4 py-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#123f35] focus:ring-2 focus:ring-[#123f35]/10"
+            className="w-full resize-y rounded-xl border border-[#eae9e3] bg-[#fffefb] px-4 py-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#123f35] focus:ring-2 focus:ring-[#123f35]/10 disabled:cursor-not-allowed disabled:opacity-60"
           />
         </div>
       </div>
+
+      {error && (
+        <p
+          role="alert"
+          className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700"
+        >
+          {error}
+        </p>
+      )}
 
       <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-[#eae9e3] pt-4">
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-xl border border-[#eae9e3] px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50"
+          disabled={isSubmitting}
+          className="rounded-xl border border-[#eae9e3] px-5 py-3 text-sm font-medium text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           انصراف
         </button>
 
         <button
           type="submit"
-          className="rounded-xl bg-[#123f35] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5144]"
+          disabled={isSubmitting}
+          className="rounded-xl bg-[#123f35] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5144] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {initialAddress ? "ذخیره تغییرات" : "ثبت آدرس"}
+          {isSubmitting
+            ? "در حال ذخیره..."
+            : initialAddress
+              ? "ذخیره تغییرات"
+              : "ثبت آدرس"}
         </button>
       </div>
     </form>

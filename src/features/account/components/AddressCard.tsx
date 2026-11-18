@@ -2,13 +2,26 @@ import { MapPin, Pencil, Star, Trash2, UserRound } from "lucide-react";
 
 import type { UserAddress } from "../types/address.types";
 
+/**
+ * Defines the properties required to render a saved address card.
+ */
 type AddressCardProps = {
+  /** Address displayed by this card. */
   address: UserAddress;
+  /** Opens the address form with the selected address. */
   onEdit: (address: UserAddress) => void;
-  onDelete: (id: string) => void;
-  onSetDefault: (id: string) => void;
+  /** Requests deletion of the address with the supplied numeric ID. */
+  onDelete: (id: number) => void;
+  /** Requests making the address with the supplied ID the default address. */
+  onSetDefault: (id: number) => void;
 };
 
+/**
+ * Displays a saved delivery address and its available actions.
+ *
+ * @param props - Address data and action callbacks.
+ * @returns The rendered address card.
+ */
 export default function AddressCard({
   address,
   onEdit,
@@ -24,7 +37,9 @@ export default function AddressCard({
           </div>
 
           <div>
-            <h3 className="font-bold text-gray-800">{address.title}</h3>
+            <h3 className="font-bold text-gray-800">
+              {address.title || "آدرس بدون عنوان"}
+            </h3>
             {address.isDefault && (
               <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#123f35]">
                 <Star size={13} className="fill-current" />
@@ -38,7 +53,7 @@ export default function AddressCard({
           <button
             type="button"
             onClick={() => onEdit(address)}
-            aria-label={`ویرایش ${address.title}`}
+            aria-label={`ویرایش ${address.title || "آدرس"}`}
             className="flex size-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-[#edf4e9] hover:text-[#123f35]"
           >
             <Pencil size={17} />
@@ -47,7 +62,7 @@ export default function AddressCard({
           <button
             type="button"
             onClick={() => onDelete(address.id)}
-            aria-label={`حذف ${address.title}`}
+            aria-label={`حذف ${address.title || "آدرس"}`}
             className="flex size-9 items-center justify-center rounded-lg text-gray-500 transition hover:bg-red-50 hover:text-red-600"
           >
             <Trash2 size={17} />

@@ -309,3 +309,79 @@ export async function updateCurrentUser(body: unknown): Promise<NextResponse> {
     return errorResponse("ارتباط با سرور برقرار نشد", 502);
   }
 }
+
+/**
+ * Proxies an authenticated user request to the backend.
+ *
+ * @remarks
+ * The access token is read exclusively from the HttpOnly cookie.
+ * The incoming HTTP method and request body are forwarded to the backend.
+ *
+ * GET and HEAD requests do not forward a request body.
+ * The backend response status is preserved.
+ * A 401 response clears the local authentication cookie.
+ *
+ * @param request - Incoming Next.js request.
+ * @param path - Backend endpoint path.
+ * @returns Backend response with its original HTTP status.
+ *
+ * @example
+ * await proxyAuthenticatedUserRequest(
+ *   request,
+ *   "/users/me/addresses",
+ * );
+ */
+export async function proxyAuthenticatedUserRequest(
+  request: NextRequest,
+  path: string,
+): Promise<NextResponse> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+
+  if (!token) {
+    return errorResponse("احراز هویت انجام نشده است", 401);
+  }
+
+  try {
+    const hasBody = !["GET", "HEAD"].includes(request.method);
+    const body = hasBody ? await request.text() : undefined;
+
+    const response = await fetch(backendUrl(path), {
+      method: request.method,
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+        ...(body
+          ? {
+              "Content-Type":
+                request.headers.get("content-type") ?? "application/json",
+            }
+          : {}),
+      },
+      body,
+      cache: "no-store",
+    });
+
+    const result = await response.json().catch(() => null);
+
+    if (response.status === 401) {
+      await clearAuthCookie();
+    }
+
+    if (result === null) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "پاسخ معتبری از سرور دریافت نشد",
+        },
+        { status: response.status },
+      );
+    }
+
+    return NextResponse.json(result, {
+      status: response.status,
+    });
+  } catch {
+    return errorResponse("ارتباط با سرور برقرار نشد", 502);
+  }
+}
