@@ -1,17 +1,22 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LoaderCircle } from "lucide-react";
 import type { FormEvent } from "react";
 
 type PasswordAuthFormProps = {
   isRegister: boolean;
   error: string;
+  isPending?: boolean;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
 
 export default function PasswordAuthForm({
   isRegister,
   error,
+  isPending = false,
   onSubmit,
 }: PasswordAuthFormProps) {
+  const inputClassName =
+    "h-12 w-full rounded-xl border border-[#e5e2d9] px-3 outline-none transition focus:border-[#123f35] focus:ring-2 focus:ring-[#123f35]/10 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-70";
+
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       {isRegister && (
@@ -27,9 +32,11 @@ export default function PasswordAuthForm({
             <input
               id="passwordFirstName"
               name="firstName"
+              type="text"
               required
               autoComplete="given-name"
-              className="h-12 w-full rounded-xl border border-[#e5e2d9] px-3 outline-none focus:border-[#123f35]"
+              disabled={isPending}
+              className={inputClassName}
             />
           </div>
 
@@ -44,9 +51,11 @@ export default function PasswordAuthForm({
             <input
               id="passwordLastName"
               name="lastName"
+              type="text"
               required
               autoComplete="family-name"
-              className="h-12 w-full rounded-xl border border-[#e5e2d9] px-3 outline-none focus:border-[#123f35]"
+              disabled={isPending}
+              className={inputClassName}
             />
           </div>
         </div>
@@ -54,19 +63,22 @@ export default function PasswordAuthForm({
 
       <div>
         <label
-          htmlFor="username"
+          htmlFor="email"
           className="mb-2 block text-sm font-medium text-gray-700"
         >
-          نام کاربری
+          ایمیل
         </label>
 
         <input
-          id="username"
-          name="username"
+          id="email"
+          name="email"
+          type="email"
+          autoComplete="email"
           required
-          autoComplete="username"
-          placeholder="نام کاربری"
-          className="h-12 w-full rounded-xl border border-[#e5e2d9] px-3 outline-none focus:border-[#123f35]"
+          disabled={isPending}
+          placeholder="example@email.com"
+          dir="ltr"
+          className={`${inputClassName} text-left`}
         />
       </div>
 
@@ -83,9 +95,11 @@ export default function PasswordAuthForm({
           name="password"
           type="password"
           required
+          disabled={isPending}
           autoComplete={isRegister ? "new-password" : "current-password"}
           placeholder="رمز عبور"
-          className="h-12 w-full rounded-xl border border-[#e5e2d9] px-3 outline-none focus:border-[#123f35]"
+          dir="ltr"
+          className={inputClassName}
         />
       </div>
 
@@ -97,10 +111,20 @@ export default function PasswordAuthForm({
 
       <button
         type="submit"
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] font-bold text-white transition hover:bg-[#194f42]"
+        disabled={isPending}
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] font-bold text-white transition hover:bg-[#194f42] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isRegister ? "ثبت‌نام" : "ورود"}
-        <ArrowLeft size={17} />
+        {isPending ? (
+          <>
+            <LoaderCircle size={18} className="animate-spin" />
+            {isRegister ? "در حال ثبت‌نام..." : "در حال ورود..."}
+          </>
+        ) : (
+          <>
+            {isRegister ? "ثبت‌نام" : "ورود"}
+            <ArrowLeft size={17} />
+          </>
+        )}
       </button>
     </form>
   );

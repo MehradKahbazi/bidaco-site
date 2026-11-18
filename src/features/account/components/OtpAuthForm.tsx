@@ -1,57 +1,36 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LoaderCircle } from "lucide-react";
 import type { FormEvent } from "react";
 
+/**
+ * Props required by the OTP request form.
+ */
 type OtpAuthFormProps = {
-  isRegister: boolean;
+  /** Error message displayed after a failed OTP request. */
   error: string;
+
+  /** Indicates whether an OTP request is currently running. */
+  isPending?: boolean;
+
+  /** Handles submission of the mobile number. */
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 };
 
+/**
+ * Collects the mobile number required to request an OTP.
+ *
+ * Both login and registration use the same form because the backend
+ * identifies the OTP authentication flow using the mobile number.
+ *
+ * @param props OTP form state and submission handler.
+ * @returns OTP request form.
+ */
 export default function OtpAuthForm({
-  isRegister,
   error,
   onSubmit,
+  isPending = false,
 }: OtpAuthFormProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-5">
-      {isRegister && (
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label
-              htmlFor="otpFirstName"
-              className="mb-2 block text-sm font-medium text-gray-700"
-            >
-              نام
-            </label>
-
-            <input
-              id="otpFirstName"
-              name="firstName"
-              required
-              autoComplete="given-name"
-              className="h-12 w-full rounded-xl border border-[#e5e2d9] px-3 outline-none focus:border-[#123f35]"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="otpLastName"
-              className="mb-2 block text-sm font-medium text-gray-700"
-            >
-              نام خانوادگی
-            </label>
-
-            <input
-              id="otpLastName"
-              name="lastName"
-              required
-              autoComplete="family-name"
-              className="h-12 w-full rounded-xl border border-[#e5e2d9] px-3 outline-none focus:border-[#123f35]"
-            />
-          </div>
-        </div>
-      )}
-
       <div>
         <label
           htmlFor="mobile"
@@ -71,7 +50,8 @@ export default function OtpAuthForm({
           maxLength={11}
           pattern="09[0-9]{9}"
           placeholder="09123456789"
-          className="h-12 w-full rounded-xl border border-[#e5e2d9] px-3 text-left outline-none focus:border-[#123f35]"
+          disabled={isPending}
+          className="h-12 w-full rounded-xl border border-[#e5e2d9] px-3 text-left outline-none transition focus:border-[#123f35] disabled:cursor-not-allowed disabled:bg-gray-50 disabled:opacity-70"
         />
       </div>
 
@@ -83,10 +63,20 @@ export default function OtpAuthForm({
 
       <button
         type="submit"
-        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] font-bold text-white transition hover:bg-[#194f42]"
+        disabled={isPending}
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] font-bold text-white transition hover:bg-[#194f42] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        دریافت کد تأیید
-        <ArrowLeft size={17} />
+        {isPending ? (
+          <>
+            <LoaderCircle size={18} className="animate-spin" />
+            در حال ارسال کد...
+          </>
+        ) : (
+          <>
+            دریافت کد تأیید
+            <ArrowLeft size={17} />
+          </>
+        )}
       </button>
     </form>
   );
