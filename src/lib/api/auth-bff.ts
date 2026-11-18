@@ -260,3 +260,52 @@ export async function getCurrentUser(): Promise<NextResponse> {
     return errorResponse("ارتباط با سرور برقرار نشد", 502);
   }
 }
+
+/**
+ * Updates the currently authenticated user's profile.
+ *
+ * @remarks
+ * The access token is read server-side from the HttpOnly cookie and is
+ * forwarded to the backend as a Bearer token. It is never exposed to
+ * the browser.
+ *
+ * @param body - Profile fields accepted by the backend update endpoint.
+ * @returns Backend response and its original HTTP status.
+ */
+export async function updateCurrentUser(body: unknown): Promise<NextResponse> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+
+  if (!token) {
+    return errorResponse("احراز هویت انجام نشده است", 401);
+  }
+
+  try {
+    const response = await fetch(backendUrl("/users/me"), {
+      method: "PATCH",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+
+    const result = await response.json().catch(() => null);
+
+    if (response.status === 401) {
+      await clearAuthCookie();
+    }
+
+    return NextResponse.json(
+      result ?? {
+        success: false,
+        message: "پاسخ معتبری از سرور دریافت نشد",
+      },
+      { status: response.status },
+    );
+  } catch {
+    return errorResponse("ارتباط با سرور برقرار نشد", 502);
+  }
+}
