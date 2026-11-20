@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -12,40 +12,89 @@ import {
   Filter,
   X,
   ChevronDown,
+  ChevronRight,
+  ChevronLeft,
+  RefreshCw,
   AlertTriangle,
 } from "lucide-react";
-import type { AdminProduct, AdminProductStatus } from "../types/product.types";
-import { mockAdminProducts } from "../data/products.mock";
 
-const formatPrice = (price: number) =>
-  new Intl.NumberFormat("fa-IR").format(price);
+import { clientApi } from "@/lib/api/client";
 
-const statusLabels: Record<AdminProductStatus, string> = {
-  published: "منتشر شده",
-  draft: "پیش‌نویس",
-  archived: "بایگانی شده",
+import type {
+  AdminProduct,
+  AdminProductStatus,
+  AdminProductsApiResponse,
+  AdminProductsPageData,
+} from "../types/product.types";
+
+import {
+  formatAdminPrice,
+  getPrimaryProductVariant,
+  getProductAvailableStock,
+  getProductCategoryName,
+} from "../types/product.types";
+
+/**
+ * Number of products requested from the backend for each listing page.
+ *
+ * This value respects the backend AdminProductsQueryDto maximum limit.
+ */
+const PAGE_SIZE = 20;
+
+/**
+ * Persian labels for the publication states supported by the backend.
+ */
+const STATUS_LABELS: Record<AdminProductStatus, string> = {
+  ACTIVE: "فعال",
+  DRAFT: "پیش‌نویس",
+  INACTIVE: "غیرفعال",
 };
 
-const statusStyles: Record<AdminProductStatus, string> = {
-  published: "bg-green-50 text-green-700",
-  draft: "bg-amber-50 text-amber-700",
-  archived: "bg-gray-100 text-gray-600",
+/**
+ * Tailwind classes associated with each backend publication state.
+ */
+const STATUS_STYLES: Record<AdminProductStatus, string> = {
+  ACTIVE: "bg-green-50 text-green-700",
+  DRAFT: "bg-amber-50 text-amber-700",
+  INACTIVE: "bg-gray-100 text-gray-600",
 };
 
+/**
+ * Represents the product selected for soft deletion.
+ */
 type DeleteModalProps = {
   product: AdminProduct | null;
+  isDeleting: boolean;
   onClose: () => void;
   onConfirm: () => void;
 };
 
-function DeleteProductModal({ product, onClose, onConfirm }: DeleteModalProps) {
-  if (!product) return null;
+/**
+ * Displays a confirmation dialog before sending a product deletion request.
+ *
+ * The dialog remains open while the request is being processed and prevents
+ * duplicate submissions until the backend responds.
+ *
+ * @param props - Product, loading state, and dialog callbacks.
+ * @returns Confirmation dialog or null when no product is selected.
+ */
+function DeleteProductModal({
+  product,
+  isDeleting,
+  onClose,
+  onConfirm,
+}: DeleteModalProps) {
+  if (!product) {
+    return null;
+  }
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (event.target === event.currentTarget && !isDeleting) {
+          onClose();
+        }
       }}
     >
       <div
@@ -66,15 +115,17 @@ function DeleteProductModal({ product, onClose, onConfirm }: DeleteModalProps) {
         </h2>
 
         <p className="mt-3 text-sm leading-7 text-gray-500">
-          آیا از حذف محصول «{product.title}» مطمئن هستید؟ این عملیات در نسخه
-          آزمایشی فقط از فهرست فعلی حذف می‌کند.
+          آیا از حذف محصول «{product.name}» مطمئن هستید؟ این عملیات محصول را از
+          فهرست فعال حذف می‌کند، اما اطلاعات تاریخی آن در پایگاه داده حفظ
+          می‌شود.
         </p>
 
         <div className="mt-6 flex gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 flex-1 rounded-xl border border-[#eae9e3] text-sm font-semibold text-gray-600 transition hover:bg-gray-50"
+            disabled={isDeleting}
+            className="min-h-11 flex-1 rounded-xl border border-[#eae9e3] text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             انصراف
           </button>
@@ -82,9 +133,11 @@ function DeleteProductModal({ product, onClose, onConfirm }: DeleteModalProps) {
           <button
             type="button"
             onClick={onConfirm}
-            className="min-h-11 flex-1 rounded-xl bg-red-600 text-sm font-semibold text-white transition hover:bg-red-700"
+            disabled={isDeleting}
+            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-red-600 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            حذف محصول
+            {isDeleting && <RefreshCw size={15} className="animate-spin" />}
+            {isDeleting ? "در حال حذف..." : "حذف محصول"}
           </button>
         </div>
       </div>
@@ -92,89 +145,190 @@ function DeleteProductModal({ product, onClose, onConfirm }: DeleteModalProps) {
   );
 }
 
+/**
+ * Renders the administrative product listing.
+ *
+ * The component uses the authenticated same-origin API route instead of
+ * calling the NestJS backend directly from the browser.
+ *
+ * Search, status filtering, and pagination are performed by the backend.
+ * Summary cards describe the currently loaded page except for the total
+ * product count, which comes from the pagination metadata.
+ *
+ * @returns Responsive product listing for desktop and mobile screens.
+ */
 export default function ProductsTable() {
-  const [products, setProducts] = useState(mockAdminProducts);
+  const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const [status, setStatus] = useState("all");
-  const [sort, setSort] = useState("newest");
+  const [status, setStatus] = useState<"all" | AdminProductStatus>("all");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    page: 1,
+    limit: PAGE_SIZE,
+    total: 0,
+    totalPages: 0,
+  });
+
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [productToDelete, setProductToDelete] = useState<AdminProduct | null>(
     null,
   );
+
+  const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const categories = useMemo(
-    () => Array.from(new Set(products.map((product) => product.category))),
-    [products],
-  );
+  /**
+   * Loads one page of products using the backend search and status filters.
+   *
+   * The callback is recreated only when its query dependencies change.
+   * This allows the effect below to refresh the listing consistently.
+   */
+  const loadProducts = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
 
-  const filteredProducts = useMemo(() => {
-    const normalizedSearch = search.trim().toLowerCase();
-
-    const result = products.filter((product) => {
-      const matchesSearch =
-        !normalizedSearch ||
-        product.title.toLowerCase().includes(normalizedSearch) ||
-        product.sku.toLowerCase().includes(normalizedSearch) ||
-        product.id.toLowerCase().includes(normalizedSearch);
-
-      const matchesCategory =
-        category === "all" || product.category === category;
-
-      const matchesStatus = status === "all" || product.status === status;
-
-      return matchesSearch && matchesCategory && matchesStatus;
+    const query = new URLSearchParams({
+      page: String(page),
+      limit: String(PAGE_SIZE),
     });
 
-    return [...result].sort((a, b) => {
-      switch (sort) {
-        case "price-asc":
-          return a.price - b.price;
-        case "price-desc":
-          return b.price - a.price;
-        case "stock-asc":
-          return a.stock - b.stock;
-        case "stock-desc":
-          return b.stock - a.stock;
-        default:
-          return b.id.localeCompare(a.id);
-      }
-    });
-  }, [products, search, category, status, sort]);
+    if (search) {
+      query.set("search", search);
+    }
 
-  const publishedCount = products.filter(
-    (product) => product.status === "published",
-  ).length;
+    if (status !== "all") {
+      query.set("status", status);
+    }
 
-  const lowStockCount = products.filter(
-    (product) => product.stock > 0 && product.stock <= 10,
-  ).length;
+    try {
+      const response = await clientApi<
+        AdminProductsApiResponse<AdminProductsPageData>
+      >(`/admin/products?${query.toString()}`);
 
-  const outOfStockCount = products.filter(
-    (product) => product.stock === 0,
-  ).length;
+      const result = response.data;
 
-  function confirmDelete() {
-    if (!productToDelete) return;
+      setProducts(result.items ?? []);
+      setPagination(result.meta);
+    } catch (requestError) {
+      setProducts([]);
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "دریافت فهرست محصولات با خطا مواجه شد",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [page, search, status]);
 
-    setProducts((current) =>
-      current.filter((product) => product.id !== productToDelete.id),
-    );
+  /**
+   * Refreshes the listing whenever its page, search term, or status changes.
+   *
+   * The timeout avoids sending a request for every individual keystroke.
+   */
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void loadProducts();
+    }, 250);
 
-    setNotice(`محصول «${productToDelete.title}» حذف شد.`);
-    setProductToDelete(null);
+    return () => {
+      window.clearTimeout(timeout);
+    };
+  }, [loadProducts]);
+
+  /**
+   * Applies the search input and returns the listing to its first page.
+   */
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
   }
 
+  /**
+   * Changes the backend status filter and resets pagination.
+   *
+   * @param value - Selected backend publication state or all.
+   */
+  function changeStatus(value: string) {
+    setPage(1);
+    setStatus(value as "all" | AdminProductStatus);
+  }
+
+  /**
+   * Clears all active listing filters.
+   */
   function resetFilters() {
+    setSearchInput("");
     setSearch("");
-    setCategory("all");
     setStatus("all");
-    setSort("newest");
+    setPage(1);
   }
+
+  /**
+   * Sends a soft-delete request for the selected product.
+   *
+   * The product is removed from the visible list only after the backend
+   * confirms the operation. A failed request leaves the listing unchanged.
+   */
+  async function confirmDelete() {
+    if (!productToDelete || isDeleting) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setError("");
+
+    try {
+      await clientApi<AdminProductsApiResponse<{ id: number; deleted: true }>>(
+        `/admin/products/${productToDelete.id}`,
+        {
+          method: "DELETE",
+        },
+      );
+
+      const deletedProduct = productToDelete;
+
+      setProductToDelete(null);
+      setNotice(`محصول «${deletedProduct.name}» با موفقیت حذف شد.`);
+
+      /**
+       * Reloading from the backend keeps the current page and total count
+       * consistent with the database after the deletion.
+       */
+      await loadProducts();
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "حذف محصول با خطا مواجه شد",
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  const activeCount = products.filter(
+    (product) => product.status === "ACTIVE",
+  ).length;
+
+  const draftCount = products.filter(
+    (product) => product.status === "DRAFT",
+  ).length;
+
+  const inactiveCount = products.filter(
+    (product) => product.status === "INACTIVE",
+  ).length;
+
+  const hasFilters = Boolean(search) || status !== "all";
+  const canGoPrevious = page > 1;
+  const canGoNext = pagination.totalPages > page;
 
   return (
-    <div className="space-y-6">
-      {/* Heading */}
+    <div className="space-y-6" dir="rtl">
+      {/* Page heading and create action */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-black text-[#123f35] sm:text-2xl">
@@ -194,13 +348,14 @@ export default function ProductsTable() {
         </Link>
       </div>
 
-      {/* Notice */}
+      {/* Success notification */}
       {notice && (
         <div
           role="status"
           className="flex items-center justify-between gap-3 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-800"
         >
           <span>{notice}</span>
+
           <button
             type="button"
             onClick={() => setNotice("")}
@@ -211,15 +366,34 @@ export default function ProductsTable() {
         </div>
       )}
 
-      {/* Stats */}
+      {/* API error notification */}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm leading-7 text-red-700"
+        >
+          <span>{error}</span>
+
+          <button
+            type="button"
+            onClick={() => setError("")}
+            aria-label="بستن پیام خطا"
+            className="mt-1 shrink-0"
+          >
+            <X size={17} />
+          </button>
+        </div>
+      )}
+
+      {/* Summary cards */}
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard label="کل محصولات" value={products.length} />
-        <StatCard label="محصولات منتشرشده" value={publishedCount} />
-        <StatCard label="موجودی کم" value={lowStockCount} warning />
-        <StatCard label="ناموجود" value={outOfStockCount} warning />
+        <StatCard label="کل محصولات" value={pagination.total} />
+        <StatCard label="فعال در این صفحه" value={activeCount} />
+        <StatCard label="پیش‌نویس در این صفحه" value={draftCount} warning />
+        <StatCard label="غیرفعال در این صفحه" value={inactiveCount} warning />
       </section>
 
-      {/* Filters */}
+      {/* Search and filters */}
       <section className="rounded-2xl border border-[#eae9e3] bg-white p-4 sm:p-5">
         <div className="mb-4 flex items-center gap-2">
           <Filter size={18} className="text-[#78936e]" />
@@ -228,102 +402,101 @@ export default function ProductsTable() {
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="relative sm:col-span-2 xl:col-span-1">
-            <Search
-              size={18}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="نام، شناسه یا کد محصول..."
-              className="h-11 w-full rounded-xl border border-[#eae9e3] bg-white pr-10 pl-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#78936e]"
-            />
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <form
+            onSubmit={submitSearch}
+            className="flex min-w-0 gap-2 sm:col-span-1"
+          >
+            <div className="relative min-w-0 flex-1">
+              <Search
+                size={18}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+              />
 
-          <FilterSelect
-            value={category}
-            onChange={setCategory}
-            options={[
-              { label: "همه دسته‌بندی‌ها", value: "all" },
-              ...categories.map((item) => ({
-                label: item,
-                value: item,
-              })),
-            ]}
-          />
+              <input
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="نام محصول، شناسه یا SKU..."
+                className="h-11 w-full rounded-xl border border-[#eae9e3] bg-white pr-10 pl-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#78936e]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="min-h-11 shrink-0 rounded-xl bg-[#123f35] px-4 text-sm font-semibold text-white transition hover:bg-[#1c5144]"
+            >
+              جستجو
+            </button>
+          </form>
 
           <FilterSelect
             value={status}
-            onChange={setStatus}
+            onChange={changeStatus}
             options={[
               { label: "همه وضعیت‌ها", value: "all" },
-              { label: "منتشر شده", value: "published" },
-              { label: "پیش‌نویس", value: "draft" },
-              { label: "بایگانی شده", value: "archived" },
-            ]}
-          />
-
-          <FilterSelect
-            value={sort}
-            onChange={setSort}
-            options={[
-              { label: "جدیدترین", value: "newest" },
-              { label: "ارزان‌ترین", value: "price-asc" },
-              { label: "گران‌ترین", value: "price-desc" },
-              { label: "کمترین موجودی", value: "stock-asc" },
-              { label: "بیشترین موجودی", value: "stock-desc" },
+              { label: "فعال", value: "ACTIVE" },
+              { label: "پیش‌نویس", value: "DRAFT" },
+              { label: "غیرفعال", value: "INACTIVE" },
             ]}
           />
         </div>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-gray-500">
-            {filteredProducts.length.toLocaleString("fa-IR")} محصول پیدا شد
+            {pagination.total.toLocaleString("fa-IR")} محصول در مجموع
           </p>
 
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="text-xs font-semibold text-[#456b50] hover:text-[#123f35]"
-          >
-            پاک کردن فیلترها
-          </button>
-        </div>
-      </section>
-
-      {/* Products */}
-      <section className="overflow-hidden rounded-2xl border border-[#eae9e3] bg-white">
-        <div className="flex items-center justify-between border-b border-[#eae9e3] px-4 py-4 sm:px-5">
-          <h2 className="font-bold text-[#123f35]">فهرست محصولات</h2>
-          <span className="text-xs text-gray-400">
-            {products.length.toLocaleString("fa-IR")} محصول
-          </span>
-        </div>
-
-        {filteredProducts.length === 0 ? (
-          <div className="flex flex-col items-center px-5 py-14 text-center">
-            <span className="mb-4 grid size-14 place-items-center rounded-2xl bg-[#edf4e9] text-[#78936e]">
-              <Package size={25} />
-            </span>
-            <h3 className="font-bold text-[#123f35]">محصولی پیدا نشد</h3>
-            <p className="mt-2 text-sm text-gray-500">
-              عبارت جستجو یا فیلترها را تغییر دهید.
-            </p>
+          {hasFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="mt-4 text-sm font-bold text-[#456b50]"
+              className="text-xs font-semibold text-[#456b50] hover:text-[#123f35]"
             >
               پاک کردن فیلترها
             </button>
+          )}
+        </div>
+      </section>
+
+      {/* Product listing */}
+      <section className="overflow-hidden rounded-2xl border border-[#eae9e3] bg-white">
+        {isLoading ? (
+          <div className="flex min-h-64 flex-col items-center justify-center gap-3 text-gray-400">
+            <RefreshCw size={24} className="animate-spin text-[#78936e]" />
+            <p className="text-sm">در حال دریافت محصولات...</p>
+          </div>
+        ) : error && products.length === 0 ? (
+          <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center">
+            <AlertTriangle size={28} className="text-red-400" />
+            <p className="mt-3 text-sm font-semibold text-gray-700">
+              دریافت محصولات ناموفق بود
+            </p>
+            <button
+              type="button"
+              onClick={() => void loadProducts()}
+              className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#123f35] px-4 text-sm font-semibold text-white"
+            >
+              <RefreshCw size={15} />
+              تلاش مجدد
+            </button>
+          </div>
+        ) : products.length === 0 ? (
+          <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center">
+            <Package size={32} className="text-[#a4b49b]" />
+            <p className="mt-3 text-sm font-semibold text-gray-700">
+              محصولی پیدا نشد
+            </p>
+            <p className="mt-1 text-xs text-gray-400">
+              {hasFilters
+                ? "فیلترها یا عبارت جستجو را تغییر دهید."
+                : "هنوز محصولی در فروشگاه ثبت نشده است."}
+            </p>
           </div>
         ) : (
           <>
-            {/* Mobile cards */}
+            {/* Mobile product cards */}
             <div className="divide-y divide-[#f0f0eb] md:hidden">
-              {filteredProducts.map((product) => (
+              {products.map((product) => (
                 <ProductMobileCard
                   key={product.id}
                   product={product}
@@ -332,7 +505,7 @@ export default function ProductsTable() {
               ))}
             </div>
 
-            {/* Desktop table */}
+            {/* Desktop product table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[850px] text-right text-sm">
                 <thead className="bg-[#fafbf8] text-xs text-gray-500">
@@ -348,20 +521,20 @@ export default function ProductsTable() {
                 </thead>
 
                 <tbody className="divide-y divide-[#f0f0eb]">
-                  {filteredProducts.map((product) => (
+                  {products.map((product) => (
                     <tr
                       key={product.id}
                       className="transition hover:bg-[#fafbf8]"
                     >
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
-                          <ProductThumbnail product={product} />
-                          <div>
+                          <ProductThumbnail />
+                          <div className="min-w-0">
                             <p className="font-bold text-[#123f35]">
-                              {product.title}
+                              {product.name}
                             </p>
                             <p className="mt-1 text-xs text-gray-400">
-                              {product.createdAt}
+                              {formatDate(product.createdAt)}
                             </p>
                           </div>
                         </div>
@@ -369,23 +542,26 @@ export default function ProductsTable() {
 
                       <td className="px-5 py-4">
                         <p className="font-medium text-gray-600">
-                          {product.id}
+                          {product.id.toLocaleString("fa-IR")}
                         </p>
                         <p className="mt-1 text-xs text-gray-400">
-                          {product.sku}
+                          {getPrimaryProductVariant(product)?.sku ?? "—"}
                         </p>
                       </td>
 
                       <td className="whitespace-nowrap px-5 py-4 text-gray-600">
-                        {product.category}
+                        {getProductCategoryName(product)}
                       </td>
 
                       <td className="whitespace-nowrap px-5 py-4 font-semibold text-gray-700">
-                        {formatPrice(product.price)} تومان
+                        {formatAdminPrice(
+                          getPrimaryProductVariant(product)?.price,
+                        )}{" "}
+                        تومان
                       </td>
 
                       <td className="whitespace-nowrap px-5 py-4">
-                        <StockLabel stock={product.stock} />
+                        <StockLabel stock={getProductAvailableStock(product)} />
                       </td>
 
                       <td className="whitespace-nowrap px-5 py-4">
@@ -405,17 +581,60 @@ export default function ProductsTable() {
             </div>
           </>
         )}
+
+        {/* Backend pagination controls */}
+        {!isLoading && pagination.totalPages > 0 && (
+          <div className="flex flex-col gap-3 border-t border-[#f0f0eb] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+            <p className="text-xs text-gray-500">
+              صفحه {page.toLocaleString("fa-IR")} از{" "}
+              {pagination.totalPages.toLocaleString("fa-IR")}
+            </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={!canGoPrevious}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#eae9e3] px-3 text-xs font-semibold text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight size={15} />
+                قبلی
+              </button>
+
+              <button
+                type="button"
+                disabled={!canGoNext}
+                onClick={() =>
+                  setPage((current) =>
+                    Math.min(pagination.totalPages, current + 1),
+                  )
+                }
+                className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#eae9e3] px-3 text-xs font-semibold text-gray-600 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                بعدی
+                <ChevronLeft size={15} />
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       <DeleteProductModal
         product={productToDelete}
+        isDeleting={isDeleting}
         onClose={() => setProductToDelete(null)}
-        onConfirm={confirmDelete}
+        onConfirm={() => void confirmDelete()}
       />
     </div>
   );
 }
 
+/**
+ * Renders a compact summary card.
+ *
+ * @param props - Label, numeric value, and optional warning appearance.
+ * @returns Summary card.
+ */
 function StatCard({
   label,
   value,
@@ -439,6 +658,12 @@ function StatCard({
   );
 }
 
+/**
+ * Renders a reusable select control for product filters.
+ *
+ * @param props - Selected value, options, and change callback.
+ * @returns Styled select control.
+ */
 function FilterSelect({
   value,
   onChange,
@@ -461,6 +686,7 @@ function FilterSelect({
           </option>
         ))}
       </select>
+
       <ChevronDown
         size={16}
         className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
@@ -469,23 +695,29 @@ function FilterSelect({
   );
 }
 
-function ProductThumbnail({ product }: { product: AdminProduct }) {
+/**
+ * Renders the placeholder thumbnail used by the product listing.
+ *
+ * The listing API returns media paths, but the public media URL convention
+ * is not assumed here. Image rendering will be connected with the product
+ * form and media configuration in the next product-management batch.
+ *
+ * @returns Product placeholder icon.
+ */
+function ProductThumbnail() {
   return (
     <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#f3f5f0]">
-      {product.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={product.image}
-          alt={product.title}
-          className="size-full object-cover"
-        />
-      ) : (
-        <Package size={21} className="text-[#78936e]" />
-      )}
+      <Package size={21} className="text-[#78936e]" />
     </div>
   );
 }
 
+/**
+ * Displays available inventory with low-stock and out-of-stock states.
+ *
+ * @param props - Available inventory quantity.
+ * @returns Inventory label.
+ */
 function StockLabel({ stock }: { stock: number }) {
   if (stock === 0) {
     return <span className="text-xs font-semibold text-red-600">ناموجود</span>;
@@ -506,16 +738,28 @@ function StockLabel({ stock }: { stock: number }) {
   );
 }
 
+/**
+ * Displays a product publication status.
+ *
+ * @param props - Backend product status.
+ * @returns Styled status badge.
+ */
 function StatusBadge({ status }: { status: AdminProductStatus }) {
   return (
     <span
-      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${statusStyles[status]}`}
+      className={`rounded-lg px-2.5 py-1.5 text-xs font-medium ${STATUS_STYLES[status]}`}
     >
-      {statusLabels[status]}
+      {STATUS_LABELS[status]}
     </span>
   );
 }
 
+/**
+ * Renders product-level navigation and deletion actions.
+ *
+ * @param props - Product and deletion callback.
+ * @returns Action controls.
+ */
 function ProductActions({
   product,
   onDelete,
@@ -557,6 +801,12 @@ function ProductActions({
   );
 }
 
+/**
+ * Renders a product card for narrow screens.
+ *
+ * @param props - Product and deletion callback.
+ * @returns Responsive product card.
+ */
 function ProductMobileCard({
   product,
   onDelete,
@@ -564,30 +814,38 @@ function ProductMobileCard({
   product: AdminProduct;
   onDelete: () => void;
 }) {
+  const variant = getPrimaryProductVariant(product);
+  const stock = getProductAvailableStock(product);
+
   return (
     <article className="p-4">
       <div className="flex min-w-0 gap-3">
-        <ProductThumbnail product={product} />
+        <ProductThumbnail />
 
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-sm font-bold leading-6 text-[#123f35]">
-            {product.title}
+            {product.name}
           </h3>
+
           <p className="mt-1 text-xs text-gray-400">
-            {product.id} · {product.sku}
+            {product.id.toLocaleString("fa-IR")} · {variant?.sku ?? "—"}
           </p>
+
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <StatusBadge status={product.status} />
-            <StockLabel stock={product.stock} />
+            <StockLabel stock={stock} />
           </div>
         </div>
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#f0f0eb] pt-3">
-        <div>
-          <p className="text-xs text-gray-400">{product.category}</p>
+        <div className="min-w-0">
+          <p className="text-xs text-gray-400">
+            {getProductCategoryName(product)}
+          </p>
+
           <p className="mt-1 text-sm font-bold text-[#123f35]">
-            {formatPrice(product.price)} تومان
+            {formatAdminPrice(variant?.price)} تومان
           </p>
         </div>
 
@@ -595,4 +853,30 @@ function ProductMobileCard({
       </div>
     </article>
   );
+}
+
+/**
+ * Formats an ISO date string for the Persian admin interface.
+ *
+ * Invalid or missing date values are represented by an em dash.
+ *
+ * @param value - Date value returned by the backend.
+ * @returns Localized date string.
+ */
+function formatDate(value: string | null | undefined): string {
+  if (!value) {
+    return "—";
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+
+  return new Intl.DateTimeFormat("fa-IR", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
 }

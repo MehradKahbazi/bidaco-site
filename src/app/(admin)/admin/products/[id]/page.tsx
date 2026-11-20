@@ -1,24 +1,34 @@
 import { notFound } from "next/navigation";
 
-import ProductForm from "@/features/admin/products/components/ProductForm";
-import { mockAdminProducts } from "@/features/admin/products/data/products.mock";
+import ProductForm from "@/features/admin/products/form/ProductForm";
 
+/**
+ * Defines the route parameters for the product edit page.
+ */
 type EditProductPageProps = {
   params: Promise<{
     id: string;
   }>;
 };
 
+/**
+ * Renders the product edit page.
+ *
+ * The product is loaded by ProductForm through the authenticated
+ * same-origin admin API route.
+ *
+ * @param props - Dynamic route parameters.
+ * @returns Product edit form or the Next.js not-found page for invalid IDs.
+ */
 export default async function EditProductPage({
   params,
 }: EditProductPageProps) {
   const { id } = await params;
+  const productId = Number(id);
 
-  const product = mockAdminProducts.find((item) => item.id === id);
-
-  if (!product) {
+  if (!Number.isSafeInteger(productId) || productId < 1) {
     notFound();
   }
 
-  return <ProductForm initialProduct={product} />;
+  return <ProductForm productId={String(productId)} />;
 }

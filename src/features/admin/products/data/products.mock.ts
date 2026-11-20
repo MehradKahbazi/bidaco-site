@@ -1,6 +1,15 @@
-import type { AdminProduct } from "../types/product.types";
+import type { LegacyAdminProduct } from "../types/product.types";
 
-export const mockAdminProducts: AdminProduct[] = [
+/**
+ * Temporary legacy mock products retained for the original product form.
+ *
+ * The products listing no longer consumes this array; it loads records from
+ * the authenticated admin API. This data remains only because the edit form
+ * has not yet been replaced with its backend-connected implementation.
+ *
+ * @deprecated Remove after the product create/edit form is connected.
+ */
+export const mockAdminProducts: LegacyAdminProduct[] = [
   {
     id: "PRD-1001",
     title: "کاغذ تحریر A4",

@@ -1,0 +1,455 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
+import { useRouter } from "next/navigation";
+
+import { clientApi } from "@/lib/api/client";
+
+import {
+  buildPayload,
+  createEmptyValues,
+  mapProduct,
+  unwrap,
+} from "../utils/product-form.utils";
+
+import type {
+  AdminProduct,
+  ApiEnvelope,
+  Brand,
+  Category,
+  FormValues,
+  ProductMedia,
+  ProductVariant,
+  UseProductFormReturn,
+  VariantFormValue,
+  Warehouse,
+} from "../types/product-form.types";
+
+/**
+ * Manages product form state, API requests, media uploads and submission.
+ *
+ * @param productId - Optional product identifier. When provided, the hook
+ * loads the existing product and operates in edit mode.
+ * @returns Product form state and actions.
+ */
+export function useProductForm(productId?: string): UseProductFormReturn {
+  const router = useRouter();
+  const isEditing = Boolean(productId);
+
+  const [values, setValues] = useState<FormValues>(createEmptyValues);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [brands, setBrands] = useState<Brand[]>([]);
+  const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  /**
+   * Loads the product and catalog options required by the form.
+   *
+   * State updates happen after asynchronous requests resolve. The cleanup
+   * flag prevents updates when the component unmounts or productId changes.
+   */
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadForm() {
+      try {
+        const requests = await Promise.all([
+          clientApi<ApiEnvelope<Category[]> | Category[]>(
+            "/admin/catalog/categories",
+          ),
+          clientApi<ApiEnvelope<Brand[]> | Brand[]>("/admin/catalog/brands"),
+          clientApi<ApiEnvelope<Warehouse[]> | Warehouse[]>(
+            "/admin/catalog/warehouses",
+          ),
+          ...(productId
+            ? [
+                clientApi<ApiEnvelope<AdminProduct> | AdminProduct>(
+                  `/admin/products/${productId}`,
+                ),
+              ]
+            : []),
+        ]);
+
+        if (cancelled) return;
+
+        setCategories(
+          unwrap(requests[0] as ApiEnvelope<Category[]> | Category[]),
+        );
+        setBrands(unwrap(requests[1] as ApiEnvelope<Brand[]> | Brand[]));
+        setWarehouses(
+          unwrap(requests[2] as ApiEnvelope<Warehouse[]> | Warehouse[]),
+        );
+
+        if (productId) {
+          const product = unwrap(
+            requests[3] as ApiEnvelope<AdminProduct> | AdminProduct,
+          );
+
+          setValues(mapProduct(product));
+        } else {
+          setValues(createEmptyValues());
+        }
+      } catch (loadError) {
+        if (cancelled) return;
+
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "دریافت اطلاعات فرم با خطا مواجه شد",
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadForm();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [productId]);
+
+  const activeCategories = useMemo(
+    () => categories.filter((category) => category.active),
+    [categories],
+  );
+
+  const activeBrands = useMemo(
+    () => brands.filter((brand) => brand.active),
+    [brands],
+  );
+
+  const activeWarehouses = useMemo(
+    () => warehouses.filter((warehouse) => warehouse.active),
+    [warehouses],
+  );
+
+  /**
+   * Updates one top-level form field.
+   *
+   * @param field - Form property to update.
+   * @param value - New field value.
+   */
+  const updateField = useCallback(
+    <K extends keyof FormValues>(field: K, value: FormValues[K]) => {
+      setValues((current) => ({ ...current, [field]: value }));
+    },
+    [],
+  );
+
+  /**
+   * Updates one property of a variant.
+   *
+   * @param index - Variant index.
+   * @param field - Variant property.
+   * @param value - New property value.
+   */
+  const updateVariant = useCallback(
+    <K extends keyof VariantFormValue>(
+      index: number,
+      field: K,
+      value: VariantFormValue[K],
+    ) => {
+      setValues((current) => ({
+        ...current,
+        variants: current.variants.map((variant, variantIndex) =>
+          variantIndex === index ? { ...variant, [field]: value } : variant,
+        ),
+      }));
+    },
+    [],
+  );
+
+  /**
+   * Updates the desired physical stock quantity for one warehouse.
+   *
+   * @param index - Variant index.
+   * @param warehouseId - Warehouse identifier.
+   * @param quantity - Desired physical stock quantity.
+   */
+  const updateVariantStock = useCallback(
+    (index: number, warehouseId: number, quantity: string) => {
+      setValues((current) => ({
+        ...current,
+        variants: current.variants.map((variant, variantIndex) =>
+          variantIndex === index
+            ? {
+                ...variant,
+                stocks: {
+                  ...variant.stocks,
+                  [warehouseId]: quantity,
+                },
+              }
+            : variant,
+        ),
+      }));
+    },
+    [],
+  );
+
+  /**
+   * Adds a new variant.
+   */
+  const addVariant = useCallback(() => {
+    setValues((current) => ({
+      ...current,
+      variants: [
+        ...current.variants,
+        {
+          sku: "",
+          barcode: "",
+          price: "",
+          comparePrice: "",
+          active: true,
+          isDefault: false,
+          minOrderQuantity: "1",
+          orderQuantityStep: "1",
+          sortOrder: "0",
+          stocks: {},
+          originalStocks: {},
+        },
+      ],
+    }));
+  }, []);
+
+  /**
+   * Removes a variant and ensures that a remaining variant is default.
+   *
+   * @param index - Variant index to remove.
+   */
+  const removeVariant = useCallback((index: number) => {
+    setValues((current) => {
+      const variants = current.variants.filter(
+        (_, variantIndex) => variantIndex !== index,
+      );
+
+      if (variants.length > 0 && !variants.some((item) => item.isDefault)) {
+        variants[0] = { ...variants[0], isDefault: true };
+      }
+
+      return { ...current, variants };
+    });
+  }, []);
+
+  /**
+   * Sets one variant as the product's default variant.
+   *
+   * @param index - Selected variant index.
+   */
+  const setDefaultVariant = useCallback((index: number) => {
+    setValues((current) => ({
+      ...current,
+      variants: current.variants.map((variant, variantIndex) => ({
+        ...variant,
+        isDefault: variantIndex === index,
+      })),
+    }));
+  }, []);
+
+  /**
+   * Uploads an image and attaches the returned media record to the form.
+   *
+   * @param file - Image selected by the administrator.
+   */
+  const uploadMedia = useCallback(async (file: File) => {
+    setUploading(true);
+    setError("");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/admin/media/upload", {
+        method: "POST",
+        credentials: "same-origin",
+        body: formData,
+      });
+
+      const result = (await response.json().catch(() => null)) as ApiEnvelope<{
+        id: number;
+        path: string;
+      }> | null;
+
+      if (!response.ok || !result?.data?.id) {
+        throw new Error(result?.message ?? "آپلود تصویر با خطا مواجه شد");
+      }
+
+      setValues((current) => ({
+        ...current,
+        media: [
+          ...current.media,
+          {
+            mediaId: result.data.id,
+            path: result.data.path,
+            alt: current.name,
+            isPrimary: current.media.length === 0,
+          },
+        ],
+      }));
+    } catch (uploadError) {
+      setError(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "آپلود تصویر با خطا مواجه شد",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }, []);
+
+  /**
+   * Removes a media assignment without deleting the reusable media record.
+   *
+   * @param mediaId - Media record identifier.
+   */
+  const removeMedia = useCallback((mediaId: number) => {
+    setValues((current) => {
+      const media = current.media.filter((item) => item.mediaId !== mediaId);
+
+      if (media.length > 0 && !media.some((item) => item.isPrimary)) {
+        media[0] = { ...media[0], isPrimary: true };
+      }
+
+      return { ...current, media };
+    });
+  }, []);
+
+  /**
+   * Marks one media assignment as the primary product image.
+   *
+   * @param mediaId - Media record identifier.
+   */
+  const setPrimaryMedia = useCallback((mediaId: number) => {
+    setValues((current) => ({
+      ...current,
+      media: current.media.map((item) => ({
+        ...item,
+        isPrimary: item.mediaId === mediaId,
+      })),
+    }));
+  }, []);
+
+  /**
+   * Updates the alternative text of one media assignment.
+   *
+   * @param mediaId - Media record identifier.
+   * @param alt - New alternative text.
+   */
+  const updateMediaAlt = useCallback((mediaId: number, alt: string) => {
+    setValues((current) => ({
+      ...current,
+      media: current.media.map((item) =>
+        item.mediaId === mediaId ? { ...item, alt } : item,
+      ),
+    }));
+  }, []);
+
+  /**
+   * Validates and submits the product create/update request.
+   *
+   * @param event - Form submission event.
+   */
+  const handleSubmit = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      setError("");
+      setSuccess("");
+
+      if (values.variants.length === 0) {
+        setError("محصول باید حداقل یک متغیر داشته باشد");
+        return;
+      }
+
+      if (!values.variants.some((variant) => variant.isDefault)) {
+        setError("یکی از متغیرها را به‌عنوان متغیر پیش‌فرض انتخاب کن");
+        return;
+      }
+
+      const invalidVariant = values.variants.some(
+        (variant) =>
+          !variant.sku.trim() ||
+          variant.price === "" ||
+          !Number.isInteger(Number(variant.price)) ||
+          Number(variant.price) < 0 ||
+          Number(variant.minOrderQuantity) < 1 ||
+          Number(variant.orderQuantityStep) < 1,
+      );
+
+      if (invalidVariant) {
+        setError("اطلاعات SKU، قیمت و حداقل تعداد سفارش متغیرها را بررسی کن");
+        return;
+      }
+
+      setSaving(true);
+
+      try {
+        const payload = buildPayload(values, isEditing);
+
+        if (isEditing) {
+          await clientApi(`/admin/products/${productId}`, {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          });
+        } else {
+          await clientApi("/admin/products", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+        }
+
+        setSuccess("اطلاعات محصول با موفقیت ذخیره شد");
+        router.push("/admin/products");
+        router.refresh();
+      } catch (submitError) {
+        setError(
+          submitError instanceof Error
+            ? submitError.message
+            : "ذخیره محصول با خطا مواجه شد",
+        );
+      } finally {
+        setSaving(false);
+      }
+    },
+    [values, isEditing, productId, router],
+  );
+
+  return {
+    values,
+    categories,
+    brands,
+    warehouses,
+    activeCategories,
+    activeBrands,
+    activeWarehouses,
+    loading,
+    saving,
+    uploading,
+    error,
+    success,
+    isEditing,
+    updateField,
+    updateVariant,
+    updateVariantStock,
+    addVariant,
+    removeVariant,
+    setDefaultVariant,
+    uploadMedia,
+    removeMedia,
+    setPrimaryMedia,
+    updateMediaAlt,
+    setError,
+    handleSubmit,
+  };
+}
