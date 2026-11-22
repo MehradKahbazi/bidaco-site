@@ -1,6 +1,5 @@
-import type { AdminAttribute } from "../types/attribute.types";
-
-export const mockAdminAttributes: AdminAttribute[] = [
+import type { MockAdminAttribute } from "../types/attribute.mock.types";
+export const mockAdminAttributes: MockAdminAttribute[] = [
   {
     id: "ATT-1001",
     name: "گرماژ",

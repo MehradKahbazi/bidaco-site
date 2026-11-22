@@ -2,54 +2,154 @@
 
 import { useMemo, useState } from "react";
 import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
-import type { ProductVariant } from "@/features/products/data/product-detail";
 
+import type { StorefrontProductVariant } from "@/features/products/types/product-detail.types";
+
+/**
+ * Props accepted by the product purchase panel.
+ */
 type ProductPurchaseProps = {
+  /** Fallback product price when no variant is selected. */
   price: number;
+  /** Fallback comparison price when no variant is selected. */
   oldPrice?: number;
-  variants: ProductVariant[];
+  /** Purchase variants returned by the product API. */
+  variants: StorefrontProductVariant[];
+  /** Whether the product has any available stock. */
   available: boolean;
 };
 
+/**
+ * Formats a numeric price using Persian locale digits.
+ *
+ * @param price Numeric price in the store currency.
+ * @returns Formatted price string.
+ */
 const formatPrice = (price: number) =>
   new Intl.NumberFormat("fa-IR").format(price);
 
+/**
+ * Returns a valid minimum quantity for a product variant.
+ *
+ * @param variant Selected product variant.
+ * @returns Minimum allowed order quantity.
+ */
+function getMinimumQuantity(variant?: StorefrontProductVariant): number {
+  return Math.max(1, variant?.minOrderQuantity ?? 1);
+}
+
+/**
+ * Returns a valid quantity increment for a product variant.
+ *
+ * @param variant Selected product variant.
+ * @returns Positive quantity step.
+ */
+function getQuantityStep(variant?: StorefrontProductVariant): number {
+  return Math.max(1, variant?.orderQuantityStep ?? 1);
+}
+
+/**
+ * Renders product variant selection, quantity controls and price summary.
+ *
+ * The add-to-cart interaction remains a local placeholder until the
+ * storefront cart API is integrated in a separate step.
+ *
+ * @param props Product price, availability and variant information.
+ * @returns Interactive product purchase panel.
+ */
 export default function ProductPurchase({
   price,
   oldPrice,
   variants,
   available,
 }: ProductPurchaseProps) {
-  const [selectedVariantId, setSelectedVariantId] = useState(
-    variants[0]?.id ?? "",
+  const [selectedVariantId, setSelectedVariantId] = useState<string>(() =>
+    String(
+      variants.find((variant) => variant.isDefault)?.id ??
+        variants[0]?.id ??
+        "",
+    ),
   );
-  const [quantity, setQuantity] = useState(1);
+
+  const [quantity, setQuantity] = useState<number>(() =>
+    getMinimumQuantity(
+      variants.find((variant) => String(variant.id) === selectedVariantId) ??
+        variants.find((variant) => variant.isDefault) ??
+        variants[0],
+    ),
+  );
+
   const [feedback, setFeedback] = useState("");
 
+  /**
+   * Finds the currently selected variant.
+   */
   const selectedVariant = useMemo(
-    () => variants.find((variant) => variant.id === selectedVariantId),
+    () => variants.find((variant) => String(variant.id) === selectedVariantId),
     [selectedVariantId, variants],
   );
 
-  const unitPrice = selectedVariant?.price ?? price;
+  /** Current selected variant price, with product-level fallback. */
+  const unitPrice = Number(selectedVariant?.price ?? price);
+
+  /** Current selected variant comparison price, with product-level fallback. */
+  const comparisonPrice = selectedVariant?.comparePrice
+    ? Number(selectedVariant.comparePrice)
+    : oldPrice;
+
+  /** Total amount before adding the item to the cart. */
   const totalPrice = unitPrice * quantity;
-  const canPurchase = available && (selectedVariant?.available ?? false);
 
+  /** Whether the selected option can currently be purchased. */
+  const canPurchase =
+    available && Boolean(selectedVariant?.available) && variants.length > 0;
+
+  /**
+   * Updates the selected variant and resets quantity to its minimum.
+   *
+   * @param variantId Identifier of the selected variant.
+   */
   const handleVariantChange = (variantId: string) => {
+    const nextVariant = variants.find(
+      (variant) => String(variant.id) === variantId,
+    );
+
     setSelectedVariantId(variantId);
+    setQuantity(getMinimumQuantity(nextVariant));
     setFeedback("");
   };
 
-  const handleQuantityChange = (nextQuantity: number) => {
-    setQuantity(Math.max(1, Math.min(99, nextQuantity)));
+  /**
+   * Changes quantity while respecting minimum, step and upper limit.
+   *
+   * @param direction Quantity adjustment direction.
+   */
+  const handleQuantityChange = (direction: "increase" | "decrease") => {
+    const minimum = getMinimumQuantity(selectedVariant);
+    const step = getQuantityStep(selectedVariant);
+
+    const nextQuantity =
+      direction === "increase"
+        ? quantity + step
+        : Math.max(minimum, quantity - step);
+
+    setQuantity(Math.min(999, nextQuantity));
     setFeedback("");
   };
 
+  /**
+   * Displays a temporary local confirmation.
+   *
+   * This does not send a cart request; real cart integration is intentionally
+   * deferred to the cart integration stage.
+   */
   const handleAddToCart = () => {
-    if (!canPurchase) return;
+    if (!canPurchase || !selectedVariant) {
+      return;
+    }
 
     setFeedback(
-      `${selectedVariant?.label ?? "محصول"}، تعداد ${formatPrice(quantity)} عدد، به‌صورت آزمایشی انتخاب شد.`,
+      `${selectedVariant.label}، تعداد ${formatPrice(quantity)} عدد، به‌صورت آزمایشی انتخاب شد.`,
     );
   };
 
@@ -67,14 +167,14 @@ export default function ProductPurchase({
               <span className="text-sm text-[#777970]">تومان</span>
             </div>
 
-            {oldPrice && !selectedVariant && (
+            {comparisonPrice !== undefined && comparisonPrice > unitPrice && (
               <p className="mt-1 text-sm text-[#9a9b94] line-through">
-                {formatPrice(oldPrice)} تومان
+                {formatPrice(comparisonPrice)} تومان
               </p>
             )}
           </div>
 
-          {oldPrice && (
+          {comparisonPrice !== undefined && comparisonPrice > unitPrice && (
             <span className="rounded-full bg-[#fff0e8] px-3 py-1 text-xs font-semibold text-[#a34b26]">
               پیشنهاد ویژه
             </span>
@@ -83,69 +183,79 @@ export default function ProductPurchase({
 
         <div className="my-5 h-px bg-[#eae9e3]" />
 
-        <fieldset>
-          <legend className="mb-3 text-sm font-semibold text-[#303b32]">
-            انتخاب بسته‌بندی
-          </legend>
+        {variants.length > 0 ? (
+          <fieldset>
+            <legend className="mb-3 text-sm font-semibold text-[#303b32]">
+              انتخاب بسته‌بندی
+            </legend>
 
-          <div className="space-y-2">
-            {variants.map((variant) => {
-              const isSelected = selectedVariantId === variant.id;
+            <div className="space-y-2">
+              {variants.map((variant) => {
+                const isSelected = String(variant.id) === selectedVariantId;
 
-              return (
-                <label
-                  key={variant.id}
-                  className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${
-                    isSelected
-                      ? "border-[#123f35] bg-[#f4f7f0]"
-                      : "border-[#eae9e3] hover:border-[#bdcbbd]"
-                  } ${
-                    !variant.available ? "cursor-not-allowed opacity-50" : ""
-                  }`}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <input
-                      type="radio"
-                      name="product-variant"
-                      value={variant.id}
-                      checked={isSelected}
-                      disabled={!variant.available}
-                      onChange={() => handleVariantChange(variant.id)}
-                      className="h-4 w-4 accent-[#123f35]"
-                    />
+                return (
+                  <label
+                    key={variant.id}
+                    className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border p-3 transition ${
+                      isSelected
+                        ? "border-[#123f35] bg-[#f4f7f0]"
+                        : "border-[#eae9e3] hover:border-[#bdcbbd]"
+                    } ${
+                      !variant.available ? "cursor-not-allowed opacity-50" : ""
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <input
+                        type="radio"
+                        name="product-variant"
+                        value={String(variant.id)}
+                        checked={isSelected}
+                        disabled={!variant.available}
+                        onChange={() => handleVariantChange(String(variant.id))}
+                        className="h-4 w-4 accent-[#123f35]"
+                      />
 
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium text-[#303b32]">
-                        {variant.label}
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-[#303b32]">
+                          {variant.label}
+                        </span>
+
+                        {!variant.available && (
+                          <span className="mt-1 block text-xs text-[#a34b26]">
+                            ناموجود
+                          </span>
+                        )}
+                      </span>
+                    </span>
+
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="text-xs font-medium text-[#62675f]">
+                        {formatPrice(Number(variant.price))} تومان
                       </span>
 
-                      {!variant.available && (
-                        <span className="mt-1 block text-xs text-[#a34b26]">
-                          ناموجود
-                        </span>
+                      {isSelected && (
+                        <Check size={18} className="shrink-0 text-[#123f35]" />
                       )}
                     </span>
-                  </span>
-
-                  {isSelected && (
-                    <Check size={18} className="shrink-0 text-[#123f35]" />
-                  )}
-                </label>
-              );
-            })}
-          </div>
-        </fieldset>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        ) : (
+          <p className="rounded-xl bg-[#f8f8f4] px-4 py-3 text-sm text-[#777970]">
+            در حال حاضر گزینه‌ای برای خرید این محصول ثبت نشده است.
+          </p>
+        )}
 
         <div className="mt-5 flex items-center justify-between gap-4">
-          <span className="text-sm font-semibold text-[#303b32]">
-            تعداد بسته
-          </span>
+          <span className="text-sm font-semibold text-[#303b32]">تعداد</span>
 
           <div className="flex h-11 items-center rounded-xl border border-[#eae9e3]">
             <button
               type="button"
-              onClick={() => handleQuantityChange(quantity - 1)}
-              disabled={quantity <= 1}
+              onClick={() => handleQuantityChange("decrease")}
+              disabled={quantity <= getMinimumQuantity(selectedVariant)}
               aria-label="کاهش تعداد"
               className="flex h-full w-10 items-center justify-center text-[#123f35] transition hover:bg-[#edf4e9] disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -161,8 +271,8 @@ export default function ProductPurchase({
 
             <button
               type="button"
-              onClick={() => handleQuantityChange(quantity + 1)}
-              disabled={quantity >= 99}
+              onClick={() => handleQuantityChange("increase")}
+              disabled={quantity >= 999}
               aria-label="افزایش تعداد"
               className="flex h-full w-10 items-center justify-center text-[#123f35] transition hover:bg-[#edf4e9] disabled:cursor-not-allowed disabled:opacity-40"
             >

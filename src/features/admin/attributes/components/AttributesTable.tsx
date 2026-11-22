@@ -12,11 +12,14 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-import type { AdminAttribute, AttributeType } from "../types/attribute.types";
+import type {
+  MockAdminAttribute,
+  MockAttributeType,
+} from "../types/attribute.mock.types";
 
 import { mockAdminAttributes } from "../data/attributes.mock";
 
-const typeLabels: Record<AttributeType, string> = {
+const typeLabels: Record<MockAttributeType, string> = {
   text: "متنی",
   number: "عددی",
   select: "انتخابی",
@@ -29,7 +32,7 @@ export default function AttributesTable() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [attributeToDelete, setAttributeToDelete] =
-    useState<AdminAttribute | null>(null);
+    useState<MockAdminAttribute  | null>(null);
   const [notice, setNotice] = useState("");
 
   const filteredAttributes = useMemo(() => {
@@ -65,7 +68,7 @@ export default function AttributesTable() {
     setAttributeToDelete(null);
   };
 
-  const toggleStatus = (attribute: AdminAttribute) => {
+  const toggleStatus = (attribute: MockAdminAttribute ) => {
     const nextStatus = attribute.status === "active" ? "inactive" : "active";
 
     setAttributes((current) =>
@@ -355,7 +358,7 @@ function BooleanLabel({ value }: { value: boolean }) {
   );
 }
 
-function StatusBadge({ status }: { status: AdminAttribute["status"] }) {
+function StatusBadge({ status }: { status: MockAdminAttribute ["status"] }) {
   return (
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-xs ${
@@ -374,7 +377,7 @@ function AttributeActions({
   onToggle,
   onDelete,
 }: {
-  attribute: AdminAttribute;
+  attribute: MockAdminAttribute ;
   onToggle: () => void;
   onDelete: () => void;
 }) {
