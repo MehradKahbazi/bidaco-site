@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import {
@@ -62,6 +62,11 @@ export function useCategoryForm({
 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  /**
+   * Prevents concurrent form submissions.
+   */
+  const submissionLockRef = useRef(false);
 
   /**
    * Loads available categories and, in edit mode, the selected category.
@@ -156,21 +161,32 @@ export function useCategoryForm({
   ): Promise<void> {
     event.preventDefault();
 
-    setError("");
-    setSuccess("");
-
-    if (!values.title.trim()) {
-      setError("نام دسته‌بندی را وارد کن.");
+    // Prevent concurrent submissions.
+    if (submissionLockRef.current || saving) {
       return;
     }
 
+    // Validate category name.
+    if (!values.title.trim()) {
+      setError("نام دسته‌بندی را وارد کن.");
+      setSuccess("");
+      return;
+    }
+
+    // Validate category ID in edit mode.
     if (isEditing && !parsedCategoryId) {
       setError(
         "شناسه دسته‌بندی معتبر نیست. صفحه ویرایش باید با شناسه واقعی API باز شود.",
       );
+      setSuccess("");
       return;
     }
 
+    // Lock the form before starting the request.
+    submissionLockRef.current = true;
+
+    setError("");
+    setSuccess("");
     setSaving(true);
 
     try {
@@ -178,9 +194,11 @@ export function useCategoryForm({
 
       if (isEditing && parsedCategoryId) {
         await updateAdminCategory(parsedCategoryId, payload);
+
         setSuccess("دسته‌بندی با موفقیت به‌روزرسانی شد.");
       } else {
         await createAdminCategory(payload);
+
         setSuccess("دسته‌بندی با موفقیت ایجاد شد.");
       }
 
@@ -193,6 +211,7 @@ export function useCategoryForm({
           : "ذخیره دسته‌بندی با خطا مواجه شد.",
       );
     } finally {
+      submissionLockRef.current = false;
       setSaving(false);
     }
   }
