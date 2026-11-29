@@ -38,6 +38,11 @@ export type AttributeValue = {
 
   /** Date when the value was last updated. */
   updatedAt: string;
+
+  /**
+   * Indicates whether the attribute is active.
+   */
+  active: boolean;
 };
 
 /**
@@ -67,6 +72,11 @@ export type AdminAttribute = {
 
   /** Indicates whether the attribute can be used for search. */
   searchable: boolean;
+
+  /**
+   * Indicates whether the attribute is active.
+   */
+  active: boolean;
 
   /** Display order of the attribute. */
   sortOrder: number;

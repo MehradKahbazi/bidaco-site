@@ -1,24 +1,34 @@
 import { notFound } from "next/navigation";
 
-import CategoryForm from "@/features/admin/categories/components/CategoryForm";
-import { mockAdminCategories } from "@/features/admin/categories/data/categories.mock";
+import CategoryForm from "@/features/admin/categories/form/CategoryForm";
 
+/**
+ * Defines the route parameters for the category edit page.
+ */
 type EditCategoryPageProps = {
   params: Promise<{
     id: string;
   }>;
 };
 
+/**
+ * Renders the category edit page.
+ *
+ * The category is loaded by CategoryForm through the authenticated
+ * same-origin admin API route.
+ *
+ * @param props - Dynamic route parameters.
+ * @returns Category edit form or the Next.js not-found page for invalid IDs.
+ */
 export default async function EditCategoryPage({
   params,
 }: EditCategoryPageProps) {
   const { id } = await params;
+  const categoryId = Number(id);
 
-  const category = mockAdminCategories.find((item) => item.id === id);
-
-  if (!category) {
+  if (!Number.isSafeInteger(categoryId) || categoryId < 1) {
     notFound();
   }
 
-  return <CategoryForm initialCategory={category} />;
+  return <CategoryForm categoryId={String(categoryId)} />;
 }

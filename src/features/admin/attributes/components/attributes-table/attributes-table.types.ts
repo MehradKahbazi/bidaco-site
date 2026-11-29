@@ -27,7 +27,8 @@ export type AttributeTableFilters = {
  */
 export type AttributeActionHandlers = {
   /** Toggles the active state of an attribute. */
-  onToggle: (attribute: MockAdminAttribute) => void;
+  onToggle: (attribute: MockAdminAttribute) => void | Promise<void>;
+
   /** Requests deletion of an attribute. */
   onDelete: (attribute: MockAdminAttribute) => void;
 };

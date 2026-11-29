@@ -1,3 +1,4 @@
+import type { AttributeScope } from "../../types/attribute.types";
 import type { MockAttributeType } from "../../types/attribute.mock.types";
 
 /**
@@ -10,6 +11,8 @@ export type AttributeFormValues = {
   slug: string;
   /** Input type used to collect the attribute value. */
   type: MockAttributeType;
+  /** Catalog level where the attribute is available. */
+  scope: AttributeScope;
   /** Available options for selectable attribute types. */
   values: string[];
   /** Determines whether the attribute can be used in filters. */

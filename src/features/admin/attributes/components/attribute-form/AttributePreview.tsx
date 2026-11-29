@@ -16,6 +16,8 @@ type AttributePreviewProps = {
 const TYPE_LABELS: Record<MockAttributeType, string> = {
   text: "متنی",
   number: "عددی",
+  boolean: "بله / خیر",
+  color: "رنگ",
   select: "انتخابی",
   multiselect: "چندانتخابی",
 };
@@ -48,7 +50,7 @@ export default function AttributePreview({
         </div>
       </div>
 
-      {(type === "select" || type === "multiselect") && (
+      {(type === "select" || type === "multiselect" || type === "color") && (
         <div className="mt-4 flex flex-wrap gap-2">
           {values.slice(0, 5).map((value) => (
             <span

@@ -22,11 +22,14 @@ import type {
   AdminProduct,
   ApiEnvelope,
   Brand,
+  CatalogAttribute,
   Category,
   FormValues,
+  ProductAttribute,
   ProductMedia,
   ProductVariant,
   UseProductFormReturn,
+  VariantAttribute,
   VariantFormValue,
   Warehouse,
 } from "../types/product-form.types";
@@ -43,12 +46,23 @@ export function useProductForm(productId?: string): UseProductFormReturn {
   const isEditing = Boolean(productId);
 
   const [values, setValues] = useState<FormValues>(createEmptyValues);
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
+
+  const [productAttributes, setProductAttributes] = useState<
+    ProductAttribute[]
+  >([]);
+
+  const [variantAttributes, setVariantAttributes] = useState<
+    VariantAttribute[]
+  >([]);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -67,10 +81,17 @@ export function useProductForm(productId?: string): UseProductFormReturn {
           clientApi<ApiEnvelope<Category[]> | Category[]>(
             "/admin/catalog/categories",
           ),
+
           clientApi<ApiEnvelope<Brand[]> | Brand[]>("/admin/catalog/brands"),
+
           clientApi<ApiEnvelope<Warehouse[]> | Warehouse[]>(
             "/admin/catalog/warehouses",
           ),
+
+          clientApi<ApiEnvelope<CatalogAttribute[]> | CatalogAttribute[]>(
+            "/admin/catalog/attributes",
+          ),
+
           ...(productId
             ? [
                 clientApi<ApiEnvelope<AdminProduct> | AdminProduct>(
@@ -85,14 +106,37 @@ export function useProductForm(productId?: string): UseProductFormReturn {
         setCategories(
           unwrap(requests[0] as ApiEnvelope<Category[]> | Category[]),
         );
+
         setBrands(unwrap(requests[1] as ApiEnvelope<Brand[]> | Brand[]));
+
         setWarehouses(
           unwrap(requests[2] as ApiEnvelope<Warehouse[]> | Warehouse[]),
         );
 
+        const attributes = unwrap(
+          requests[3] as ApiEnvelope<CatalogAttribute[]> | CatalogAttribute[],
+        );
+
+        setVariantAttributes(
+          attributes.filter(
+            (attribute): attribute is VariantAttribute =>
+              attribute.scope === "VARIANT" &&
+              attribute.active !== false &&
+              ["SELECT", "MULTI_SELECT", "COLOR"].includes(attribute.type) &&
+              attribute.values.length > 0,
+          ),
+        );
+
+        setProductAttributes(
+          attributes.filter(
+            (attribute): attribute is ProductAttribute =>
+              attribute.scope === "PRODUCT" && attribute.active !== false,
+          ),
+        );
+
         if (productId) {
           const product = unwrap(
-            requests[3] as ApiEnvelope<AdminProduct> | AdminProduct,
+            requests[4] as ApiEnvelope<AdminProduct> | AdminProduct,
           );
 
           setValues(mapProduct(product));
@@ -121,16 +165,25 @@ export function useProductForm(productId?: string): UseProductFormReturn {
     };
   }, [productId]);
 
+  /**
+   * Returns only active product categories.
+   */
   const activeCategories = useMemo(
     () => categories.filter((category) => category.active),
     [categories],
   );
 
+  /**
+   * Returns only active product brands.
+   */
   const activeBrands = useMemo(
     () => brands.filter((brand) => brand.active),
     [brands],
   );
 
+  /**
+   * Returns only active warehouses.
+   */
   const activeWarehouses = useMemo(
     () => warehouses.filter((warehouse) => warehouse.active),
     [warehouses],
@@ -144,7 +197,10 @@ export function useProductForm(productId?: string): UseProductFormReturn {
    */
   const updateField = useCallback(
     <K extends keyof FormValues>(field: K, value: FormValues[K]) => {
-      setValues((current) => ({ ...current, [field]: value }));
+      setValues((current) => ({
+        ...current,
+        [field]: value,
+      }));
     },
     [],
   );
@@ -200,7 +256,7 @@ export function useProductForm(productId?: string): UseProductFormReturn {
   );
 
   /**
-   * Adds a new variant.
+   * Adds a new variant with empty attributes and stock values.
    */
   const addVariant = useCallback(() => {
     setValues((current) => ({
@@ -219,6 +275,7 @@ export function useProductForm(productId?: string): UseProductFormReturn {
           sortOrder: "0",
           stocks: {},
           originalStocks: {},
+          attributes: {},
         },
       ],
     }));
@@ -236,10 +293,16 @@ export function useProductForm(productId?: string): UseProductFormReturn {
       );
 
       if (variants.length > 0 && !variants.some((item) => item.isDefault)) {
-        variants[0] = { ...variants[0], isDefault: true };
+        variants[0] = {
+          ...variants[0],
+          isDefault: true,
+        };
       }
 
-      return { ...current, variants };
+      return {
+        ...current,
+        variants,
+      };
     });
   }, []);
 
@@ -319,10 +382,16 @@ export function useProductForm(productId?: string): UseProductFormReturn {
       const media = current.media.filter((item) => item.mediaId !== mediaId);
 
       if (media.length > 0 && !media.some((item) => item.isPrimary)) {
-        media[0] = { ...media[0], isPrimary: true };
+        media[0] = {
+          ...media[0],
+          isPrimary: true,
+        };
       }
 
-      return { ...current, media };
+      return {
+        ...current,
+        media,
+      };
     });
   }, []);
 
@@ -359,11 +428,12 @@ export function useProductForm(productId?: string): UseProductFormReturn {
   /**
    * Validates and submits the product create/update request.
    *
-   * @param event - Form submission event.
+   * @param event - Product form submission event.
    */
   const handleSubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
+
       setError("");
       setSuccess("");
 
@@ -395,7 +465,7 @@ export function useProductForm(productId?: string): UseProductFormReturn {
       setSaving(true);
 
       try {
-        const payload = buildPayload(values, isEditing);
+        const payload = buildPayload(values, isEditing, productAttributes);
 
         if (isEditing) {
           await clientApi(`/admin/products/${productId}`, {
@@ -410,6 +480,7 @@ export function useProductForm(productId?: string): UseProductFormReturn {
         }
 
         setSuccess("اطلاعات محصول با موفقیت ذخیره شد");
+
         router.push("/admin/products");
         router.refresh();
       } catch (submitError) {
@@ -422,33 +493,45 @@ export function useProductForm(productId?: string): UseProductFormReturn {
         setSaving(false);
       }
     },
-    [values, isEditing, productId, router],
+    [values, isEditing, productId, router, productAttributes],
   );
 
   return {
     values,
+
     categories,
     brands,
     warehouses,
+
     activeCategories,
     activeBrands,
     activeWarehouses,
+
+    productAttributes,
+    variantAttributes,
+
     loading,
     saving,
     uploading,
+
     error,
     success,
+
     isEditing,
+
     updateField,
     updateVariant,
     updateVariantStock,
+
     addVariant,
     removeVariant,
     setDefaultVariant,
+
     uploadMedia,
     removeMedia,
     setPrimaryMedia,
     updateMediaAlt,
+
     setError,
     handleSubmit,
   };

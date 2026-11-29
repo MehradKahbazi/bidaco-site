@@ -1,28 +1,42 @@
 /**
- * Defines the attribute types used by the current mock-based UI.
+ * Defines the attribute types supported by the backend and admin UI.
  */
-export type MockAttributeType = "text" | "number" | "select" | "multiselect";
+export type MockAttributeType =
+  | "text"
+  | "number"
+  | "boolean"
+  | "color"
+  | "select"
+  | "multiselect";
 
 /**
- * Represents an attribute used by the current mock-based UI.
+ * Represents an attribute in the current admin presentation layer.
  */
 export type MockAdminAttribute = {
-  /** Unique string identifier of the mock attribute. */
+  /** Unique attribute identifier. */
   id: string;
+
   /** Display name of the attribute. */
   name: string;
-  /** URL-friendly identifier of the attribute. */
+
+  /** URL-friendly attribute identifier. */
   slug: string;
-  /** Input type used by the mock form. */
+
+  /** Attribute input type. */
   type: MockAttributeType;
-  /** Available string values for selectable attributes. */
+
+  /** Selectable values displayed by the admin UI. */
   values: string[];
+
   /** Indicates whether the attribute can be used in filters. */
   isFilterable: boolean;
+
   /** Indicates whether the attribute is required. */
   isRequired: boolean;
-  /** Current mock status of the attribute. */
+
+  /** Current presentation status. */
   status: "active" | "inactive";
-  /** Creation date displayed by the mock UI. */
+
+  /** Attribute creation date. */
   createdAt: string;
 };

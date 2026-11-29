@@ -1,5 +1,8 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
-import { Pencil, Trash2 } from "lucide-react";
+import { LoaderCircle, Pencil, Trash2 } from "lucide-react";
 
 import type { MockAdminAttribute } from "../../types/attribute.mock.types";
 
@@ -10,7 +13,7 @@ type AttributeActionsProps = {
   /** Attribute associated with these actions. */
   attribute: MockAdminAttribute;
   /** Toggles the attribute active state. */
-  onToggle: () => void;
+  onToggle: () => void | Promise<void>;
   /** Requests deletion of the attribute. */
   onDelete: () => void;
 };
@@ -26,6 +29,25 @@ export default function AttributeActions({
   onToggle,
   onDelete,
 }: AttributeActionsProps) {
+  const [isToggling, setIsToggling] = useState(false);
+
+  /**
+   * Executes the status update and prevents duplicate requests.
+   *
+   * @returns Promise resolved after the status update finishes.
+   */
+  const handleToggle = async (): Promise<void> => {
+    if (isToggling) return;
+
+    setIsToggling(true);
+
+    try {
+      await onToggle();
+    } finally {
+      setIsToggling(false);
+    }
+  };
+
   return (
     <div className="flex items-center gap-2">
       <Link
@@ -38,10 +60,22 @@ export default function AttributeActions({
 
       <button
         type="button"
-        onClick={onToggle}
-        className="rounded-lg px-2 py-2 text-xs text-gray-500 hover:bg-[#f6f6f1]"
+        onClick={() => void handleToggle()}
+        disabled={isToggling}
+        aria-label={
+          attribute.status === "active"
+            ? "غیرفعال کردن ویژگی"
+            : "فعال کردن ویژگی"
+        }
+        className="inline-flex min-w-[76px] items-center justify-center gap-1 rounded-lg px-2 py-2 text-xs text-gray-500 transition hover:bg-[#f6f6f1] disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {attribute.status === "active" ? "غیرفعال" : "فعال"}
+        {isToggling ? (
+          <LoaderCircle size={14} className="animate-spin" />
+        ) : attribute.status === "active" ? (
+          "غیرفعال"
+        ) : (
+          "فعال"
+        )}
       </button>
 
       <button

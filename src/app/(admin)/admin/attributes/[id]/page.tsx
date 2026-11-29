@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 
 import AttributeForm from "@/features/admin/attributes/components/AttributeForm";
-import { mockAdminAttributes } from "@/features/admin/attributes/data/attributes.mock";
 
 type EditAttributePageProps = {
   params: Promise<{
@@ -9,16 +8,21 @@ type EditAttributePageProps = {
   }>;
 };
 
+/**
+ * Renders the attribute editing page.
+ *
+ * @param props - Dynamic route parameters.
+ * @returns The attribute editing form.
+ */
 export default async function EditAttributePage({
   params,
 }: EditAttributePageProps) {
   const { id } = await params;
+  const attributeId = Number(id);
 
-  const attribute = mockAdminAttributes.find((item) => item.id === id);
-
-  if (!attribute) {
+  if (!Number.isInteger(attributeId) || attributeId <= 0) {
     notFound();
   }
 
-  return <AttributeForm initialAttribute={attribute} />;
+  return <AttributeForm attributeId={attributeId} />;
 }

@@ -1,22 +1,25 @@
 "use client";
 
+import { LoaderCircle, X } from "lucide-react";
+
 import ProductFormHeader from "./components/ProductFormHeader";
 import ProductGeneralInfo from "./components/ProductGeneralInfo";
 import ProductMediaSection from "./components/ProductMediaSection";
+import ProductRelationsSection from "./components/ProductRelationsSection";
+import ProductSeoSection from "./components/ProductSeoSection";
 import ProductSidebar from "./components/ProductSidebar";
+import ProductSpecificationsSection from "./components/ProductSpecificationsSection";
 import ProductVariantsSection from "./components/ProductVariantsSection";
 
 import { useProductForm } from "./hooks/useProductForm";
 
 import type { ProductFormProps } from "./types/product-form.types";
 
-import { LoaderCircle, X } from "lucide-react";
-
 /**
  * Renders the connected product create/edit form.
  *
  * Product state and business logic are delegated to useProductForm.
- * The component is responsible for composing the individual form sections.
+ * The component composes the individual product form sections.
  *
  * @param props - Optional product identifier for edit mode.
  * @returns Product management form.
@@ -27,6 +30,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
     activeCategories,
     activeBrands,
     activeWarehouses,
+    productAttributes,
+    variantAttributes,
     loading,
     saving,
     uploading,
@@ -94,8 +99,17 @@ export default function ProductForm({ productId }: ProductFormProps) {
         <div className="space-y-6 xl:col-span-2">
           <ProductGeneralInfo values={values} updateField={updateField} />
 
+          <ProductSpecificationsSection
+            attributes={productAttributes}
+            specifications={values.specifications}
+            onChange={(specifications) =>
+              updateField("specifications", specifications)
+            }
+          />
+
           <ProductVariantsSection
             variants={values.variants}
+            variantAttributes={variantAttributes}
             activeWarehouses={activeWarehouses}
             updateVariant={updateVariant}
             updateVariantStock={updateVariantStock}
@@ -112,6 +126,14 @@ export default function ProductForm({ productId }: ProductFormProps) {
             setPrimaryMedia={setPrimaryMedia}
             updateMediaAlt={updateMediaAlt}
           />
+
+          {isEditing && productId && (
+            <>
+              <ProductRelationsSection productId={Number(productId)} />
+
+              <ProductSeoSection productId={Number(productId)} />
+            </>
+          )}
         </div>
 
         <ProductSidebar

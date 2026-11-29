@@ -2,11 +2,16 @@ import { Plus } from "lucide-react";
 
 import ProductVariantCard from "./ProductVariantCard";
 
-import type { VariantFormValue, Warehouse } from "../types/product-form.types";
+import type {
+  VariantAttribute,
+  VariantFormValue,
+  Warehouse,
+} from "../types/product-form.types";
 
 type ProductVariantsSectionProps = {
   variants: VariantFormValue[];
   activeWarehouses: Warehouse[];
+  variantAttributes: VariantAttribute[];
   updateVariant: <K extends keyof VariantFormValue>(
     index: number,
     field: K,
@@ -31,6 +36,7 @@ type ProductVariantsSectionProps = {
 export default function ProductVariantsSection({
   variants,
   activeWarehouses,
+  variantAttributes,
   updateVariant,
   updateVariantStock,
   addVariant,
@@ -69,6 +75,7 @@ export default function ProductVariantsSection({
             updateVariantStock={updateVariantStock}
             removeVariant={removeVariant}
             setDefaultVariant={setDefaultVariant}
+            variantAttributes={variantAttributes}
           />
         ))}
       </div>

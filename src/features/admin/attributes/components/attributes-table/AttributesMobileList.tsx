@@ -12,7 +12,7 @@ type AttributesMobileListProps = {
   /** Attributes matching the current filters. */
   attributes: MockAdminAttribute[];
   /** Toggles an attribute status. */
-  onToggle: (attribute: MockAdminAttribute) => void;
+  onToggle: (attribute: MockAdminAttribute) => void | Promise<void>;
   /** Requests deletion of an attribute. */
   onDelete: (attribute: MockAdminAttribute) => void;
 };
@@ -69,15 +69,7 @@ export default function AttributesMobileList({
             />
           </div>
 
-          <div className="mt-3 flex items-center justify-between border-t border-[#f0f0eb] pt-3">
-            <button
-              type="button"
-              onClick={() => onToggle(attribute)}
-              className="text-xs text-gray-500 hover:text-[#123f35]"
-            >
-              {attribute.status === "active" ? "غیرفعال کردن" : "فعال کردن"}
-            </button>
-
+          <div className="mt-3 flex justify-end border-t border-[#f0f0eb] pt-3">
             <AttributeActions
               attribute={attribute}
               onToggle={() => onToggle(attribute)}

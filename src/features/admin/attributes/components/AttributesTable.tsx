@@ -1,11 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Plus, X } from "lucide-react";
+import { Plus, X, RefreshCw } from "lucide-react";
 
-import { mockAdminAttributes } from "../data/attributes.mock";
-import type { MockAdminAttribute } from "../types/attribute.mock.types";
+import {
+  deleteAdminAttribute,
+  getAdminAttributes,
+  updateAdminAttribute,
+} from "../api/attributes.api";
+
+import type { AdminAttribute, AttributeType } from "../types/attribute.types";
+
+import type {
+  MockAdminAttribute,
+  MockAttributeType,
+} from "../types/attribute.mock.types";
 
 import AttributeStats from "./attributes-table/AttributeStats";
 import AttributeFilters from "./attributes-table/AttributeFilters";
@@ -19,24 +29,134 @@ import type {
 } from "./attributes-table/attributes-table.types";
 
 /**
+ * Maps backend attribute types to the existing table presentation types.
+ */
+const ATTRIBUTE_TYPE_MAP: Record<AttributeType, MockAttributeType> = {
+  TEXT: "text",
+  NUMBER: "number",
+  BOOLEAN: "boolean",
+  COLOR: "color",
+  SELECT: "select",
+  MULTI_SELECT: "multiselect",
+};
+
+/**
+ * Converts an API attribute into the current table presentation model.
+ *
+ * @param attribute - Attribute returned by the backend.
+ * @returns Attribute formatted for the existing table components.
+ */
+function mapAttributeToTableItem(
+  attribute: AdminAttribute,
+): MockAdminAttribute {
+  return {
+    id: String(attribute.id),
+    name: attribute.name,
+    slug: attribute.slug,
+    type: ATTRIBUTE_TYPE_MAP[attribute.type],
+    values: attribute.values.map((value) => value.value),
+    isFilterable: attribute.filterable,
+    isRequired: false,
+    status: attribute.active ? "active" : "inactive",
+    createdAt: new Date(attribute.createdAt).toLocaleDateString("fa-IR"),
+  };
+}
+
+/**
  * Renders the administrative attributes page.
  *
- * Manages the mock attributes collection, search filters, status changes,
- * deletion confirmation, and feedback messages.
- *
- * Presentation is delegated to smaller components.
+ * Retrieves attributes from the backend and manages table filters,
+ * loading state, status updates, deletion, and request errors.
  *
  * @returns The complete attributes management page.
  */
 export default function AttributesTable() {
-  const [attributes, setAttributes] = useState(mockAdminAttributes);
+  const [attributes, setAttributes] = useState<MockAdminAttribute[]>([]);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<AttributeTypeFilter>("all");
   const [statusFilter, setStatusFilter] =
     useState<AttributeStatusFilter>("all");
+
   const [attributeToDelete, setAttributeToDelete] =
     useState<MockAdminAttribute | null>(null);
+
   const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  /**
+   * Tracks attribute IDs currently being updated.
+   *
+   * A ref prevents duplicate requests before React completes a re-render.
+   */
+  const updatingAttributeIdsRef = useRef<Set<string>>(new Set());
+
+  /**
+   * Retrieves the latest attributes from the backend.
+   *
+   * @param showLoading - Whether to display the loading state.
+   * @returns A promise that resolves when the request finishes.
+   */
+  const loadAttributes = useCallback(
+    async (showLoading = true): Promise<void> => {
+      if (showLoading) {
+        setIsLoading(true);
+      }
+
+      setError("");
+
+      try {
+        const response = await getAdminAttributes();
+        setAttributes(response.map(mapAttributeToTableItem));
+      } catch (requestError) {
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "دریافت فهرست ویژگی‌ها با خطا مواجه شد.",
+        );
+      } finally {
+        if (showLoading) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [],
+  );
+
+  /**
+   * Loads attributes when the component mounts.
+   */
+  useEffect(() => {
+    let isActive = true;
+
+    const fetchAttributes = async () => {
+      try {
+        const response = await getAdminAttributes();
+
+        if (isActive) {
+          setAttributes(response.map(mapAttributeToTableItem));
+        }
+      } catch (requestError) {
+        if (isActive) {
+          setError(
+            requestError instanceof Error
+              ? requestError.message
+              : "دریافت فهرست ویژگی‌ها با خطا مواجه شد.",
+          );
+        }
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchAttributes();
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   /**
    * Filters attributes using the current search query and selected filters.
@@ -48,7 +168,7 @@ export default function AttributesTable() {
       const searchMatch =
         attribute.name.includes(search) ||
         attribute.slug.toLowerCase().includes(normalizedSearch) ||
-        String(attribute.id).toLowerCase().includes(normalizedSearch);
+        attribute.id.toLowerCase().includes(normalizedSearch);
 
       const typeMatch = typeFilter === "all" || attribute.type === typeFilter;
 
@@ -60,51 +180,116 @@ export default function AttributesTable() {
   }, [attributes, search, typeFilter, statusFilter]);
 
   /**
-   * Calculates the number of currently active attributes.
+   * Counts active attributes.
    */
   const activeCount = attributes.filter(
     (attribute) => attribute.status === "active",
   ).length;
 
   /**
-   * Calculates the number of attributes available in product filters.
+   * Counts filterable attributes.
    */
   const filterableCount = attributes.filter(
     (attribute) => attribute.isFilterable,
   ).length;
 
   /**
-   * Toggles the active status of an attribute.
+   * Updates an attribute's active status through the backend.
+   *
+   * The table is updated only after the API confirms success.
+   * If the request fails, the previous status remains unchanged.
    *
    * @param attribute - Attribute whose status should change.
-   * @returns Nothing.
+   * @returns Promise resolved after the update request finishes.
    */
-  const toggleStatus = (attribute: MockAdminAttribute): void => {
-    const nextStatus = attribute.status === "active" ? "inactive" : "active";
+  const toggleStatus = async (attribute: MockAdminAttribute): Promise<void> => {
+    const attributeId = Number(attribute.id);
 
-    setAttributes((current) =>
-      current.map((item) =>
-        item.id === attribute.id ? { ...item, status: nextStatus } : item,
-      ),
-    );
+    if (!Number.isInteger(attributeId) || attributeId <= 0) {
+      setError("شناسه ویژگی معتبر نیست.");
+      return;
+    }
 
-    setNotice(`وضعیت ویژگی «${attribute.name}» تغییر کرد.`);
+    if (updatingAttributeIdsRef.current.has(attribute.id)) {
+      return;
+    }
+
+    const nextActive = attribute.status !== "active";
+
+    updatingAttributeIdsRef.current.add(attribute.id);
+
+    setError("");
+    setNotice("");
+
+    try {
+      await updateAdminAttribute(attributeId, {
+        active: nextActive,
+      });
+
+      setAttributes((current) =>
+        current.map((item) =>
+          item.id === attribute.id
+            ? {
+                ...item,
+                status: nextActive ? "active" : "inactive",
+              }
+            : item,
+        ),
+      );
+
+      setNotice(
+        `ویژگی «${attribute.name}» با موفقیت ${
+          nextActive ? "فعال" : "غیرفعال"
+        } شد.`,
+      );
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "تغییر وضعیت ویژگی با خطا مواجه شد.",
+      );
+    } finally {
+      updatingAttributeIdsRef.current.delete(attribute.id);
+    }
   };
 
   /**
-   * Removes the currently selected attribute from the mock collection.
+   * Deletes the selected attribute through the backend.
    *
-   * @returns Nothing.
+   * The attribute is removed from the table only after the API confirms
+   * successful deletion.
+   *
+   * @returns Promise resolved after the deletion request finishes.
    */
-  const deleteAttribute = (): void => {
+  const deleteAttribute = async (): Promise<void> => {
     if (!attributeToDelete) return;
 
-    setAttributes((current) =>
-      current.filter((item) => item.id !== attributeToDelete.id),
-    );
+    const attributeId = Number(attributeToDelete.id);
 
-    setNotice(`ویژگی «${attributeToDelete.name}» حذف شد.`);
-    setAttributeToDelete(null);
+    if (!Number.isInteger(attributeId) || attributeId <= 0) {
+      setError("شناسه ویژگی معتبر نیست.");
+      return;
+    }
+
+    setError("");
+    setNotice("");
+
+    try {
+      await deleteAdminAttribute(attributeId);
+
+      setAttributes((current) =>
+        current.filter((item) => item.id !== attributeToDelete.id),
+      );
+
+      setNotice(`ویژگی «${attributeToDelete.name}» با موفقیت حذف شد.`);
+      setAttributeToDelete(null);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "حذف ویژگی با خطا مواجه شد.",
+      );
+    }
   };
 
   /**
@@ -156,33 +341,59 @@ export default function AttributesTable() {
         </div>
       )}
 
-      <AttributeStats
-        total={attributes.length}
-        active={activeCount}
-        filterable={filterableCount}
-      />
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <span>{error}</span>
 
-      <AttributeFilters
-        search={search}
-        typeFilter={typeFilter}
-        statusFilter={statusFilter}
-        onSearchChange={setSearch}
-        onTypeFilterChange={setTypeFilter}
-        onStatusFilterChange={setStatusFilter}
-      />
+          <button
+            type="button"
+            onClick={() => void loadAttributes()}
+            className="inline-flex items-center gap-2 rounded-lg px-3 py-2 font-medium hover:bg-red-100"
+          >
+            <RefreshCw size={15} />
+            تلاش مجدد
+          </button>
+        </div>
+      )}
 
-      <AttributesDesktopTable
-        attributes={filteredAttributes}
-        total={attributes.length}
-        onToggle={toggleStatus}
-        onDelete={requestDelete}
-      />
+      {isLoading ? (
+        <div className="rounded-2xl border border-[#eae9e3] bg-white px-5 py-16 text-center text-sm text-gray-500">
+          در حال دریافت ویژگی‌ها...
+        </div>
+      ) : (
+        <>
+          <AttributeStats
+            total={attributes.length}
+            active={activeCount}
+            filterable={filterableCount}
+          />
 
-      <AttributesMobileList
-        attributes={filteredAttributes}
-        onToggle={toggleStatus}
-        onDelete={requestDelete}
-      />
+          <AttributeFilters
+            search={search}
+            typeFilter={typeFilter}
+            statusFilter={statusFilter}
+            onSearchChange={setSearch}
+            onTypeFilterChange={setTypeFilter}
+            onStatusFilterChange={setStatusFilter}
+          />
+
+          <AttributesDesktopTable
+            attributes={filteredAttributes}
+            total={attributes.length}
+            onToggle={toggleStatus}
+            onDelete={requestDelete}
+          />
+
+          <AttributesMobileList
+            attributes={filteredAttributes}
+            onToggle={toggleStatus}
+            onDelete={requestDelete}
+          />
+        </>
+      )}
 
       {attributeToDelete && (
         <AttributeDeleteDialog

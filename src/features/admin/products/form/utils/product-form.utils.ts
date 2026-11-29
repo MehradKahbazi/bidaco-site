@@ -2,6 +2,7 @@ import type {
   AdminProduct,
   ApiEnvelope,
   FormValues,
+  ProductAttribute,
   ProductVariant,
   VariantFormValue,
 } from "../types/product-form.types";
@@ -43,6 +44,7 @@ export function emptyVariant(): VariantFormValue {
     sortOrder: "0",
     stocks: {},
     originalStocks: {},
+    attributes: {},
   };
 }
 
@@ -68,6 +70,18 @@ export function mapVariant(variant: ProductVariant): VariantFormValue {
     originalStocks[warehouseId] = Number(stock.quantity);
   }
 
+  const attributes: Record<number, number[]> = {};
+
+  for (const item of variant.attributeValues ?? []) {
+    const attributeId = item.attributeValue?.attribute?.id;
+    const attributeValueId = item.attributeValue?.id ?? item.attributeValueId;
+
+    if (!attributeId || !attributeValueId) continue;
+
+    attributes[attributeId] ??= [];
+    attributes[attributeId].push(attributeValueId);
+  }
+
   return {
     id: variant.id,
     sku: variant.sku ?? "",
@@ -82,6 +96,7 @@ export function mapVariant(variant: ProductVariant): VariantFormValue {
     sortOrder: String(variant.sortOrder ?? 0),
     stocks,
     originalStocks,
+    attributes,
   };
 }
 
@@ -119,6 +134,24 @@ export function mapProduct(product: AdminProduct): FormValues {
       alt: item.alt ?? "",
       isPrimary: Boolean(item.isPrimary),
     })),
+    specifications: (product.specifications ?? []).map((specification) => ({
+      attributeId:
+        specification.attribute?.id ?? specification.attributeId ?? 0,
+      attributeValueId:
+        specification.attributeValue?.id != null
+          ? String(specification.attributeValue.id)
+          : specification.attributeValueId != null
+            ? String(specification.attributeValueId)
+            : "",
+      attributeValueIds: (specification.attributeValues ?? []).map((item) =>
+        String(item.id),
+      ),
+      value: specification.value ?? "",
+      numericValue:
+        specification.numericValue != null
+          ? String(specification.numericValue)
+          : "",
+    })),
   };
 }
 
@@ -140,6 +173,7 @@ export function createEmptyValues(): FormValues {
     brandId: "",
     variants: [emptyVariant()],
     media: [],
+    specifications: [],
   };
 }
 
@@ -147,13 +181,20 @@ export function createEmptyValues(): FormValues {
  * Builds the product payload expected by the backend create/update DTOs.
  *
  * Existing variant stock changes are converted into quantity deltas.
- * New variants receive initial stock quantities instead.
+ * Product specifications are validated against their catalog attributes
+ * before being included in the payload.
  *
  * @param values - Current form values.
  * @param isEditing - Whether the product already exists.
+ * @param productAttributes - Active product-level catalog attributes.
  * @returns A DTO-compatible product payload.
+ * @throws Error when a specification contains an invalid value.
  */
-export function buildPayload(values: FormValues, isEditing: boolean) {
+export function buildPayload(
+  values: FormValues,
+  isEditing: boolean,
+  productAttributes: ProductAttribute[],
+) {
   const variants = values.variants.map((variant) => {
     const common = {
       sku: variant.sku.trim(),
@@ -212,6 +253,176 @@ export function buildPayload(values: FormValues, isEditing: boolean) {
     ),
   );
 
+  /**
+   * Creates a lookup map for active product-level attributes.
+   */
+  const attributeMap = new Map(
+    productAttributes
+      .filter((attribute) => attribute.active !== false)
+      .map((attribute) => [attribute.id, attribute]),
+  );
+
+  /**
+   * Prevents duplicate specifications for the same attribute.
+   */
+  const usedAttributeIds = new Set<number>();
+
+  /**
+   * Validates and converts product specifications into backend DTO values.
+   */
+  const specifications = values.specifications.flatMap<{
+    attributeId: number;
+    attributeValueId?: number;
+    attributeValueIds?: number[];
+    value?: string;
+    numericValue?: number;
+  }>((specification) => {
+    const attribute = attributeMap.get(specification.attributeId);
+
+    const attributeValueId = specification.attributeValueId.trim();
+    const attributeValueIds = specification.attributeValueIds ?? [];
+    const textValue = specification.value.trim();
+    const numericInput = specification.numericValue.trim();
+
+    // Ignore completely empty specification rows.
+    if (
+      !attributeValueId &&
+      attributeValueIds.length === 0 &&
+      !textValue &&
+      !numericInput
+    ) {
+      return [];
+    }
+
+    if (!attribute) {
+      throw new Error("یکی از ویژگی‌های انتخاب‌شده معتبر یا فعال نیست");
+    }
+
+    if (usedAttributeIds.has(attribute.id)) {
+      throw new Error("هر ویژگی محصول فقط یک‌بار می‌تواند ثبت شود");
+    }
+
+    usedAttributeIds.add(attribute.id);
+
+    switch (attribute.type) {
+      case "TEXT": {
+        if (!textValue) {
+          throw new Error(`مقدار متنی ویژگی «${attribute.name}» را وارد کن`);
+        }
+
+        if (textValue.length > 500) {
+          throw new Error(
+            `مقدار ویژگی «${attribute.name}» نباید بیشتر از ۵۰۰ کاراکتر باشد`,
+          );
+        }
+
+        return [
+          {
+            attributeId: attribute.id,
+            value: textValue,
+          },
+        ];
+      }
+
+      case "NUMBER": {
+        if (!numericInput) {
+          throw new Error(`مقدار عددی ویژگی «${attribute.name}» را وارد کن`);
+        }
+
+        const numericValue = Number(numericInput);
+
+        if (!Number.isFinite(numericValue)) {
+          throw new Error(
+            `مقدار ویژگی «${attribute.name}» باید عدد معتبر باشد`,
+          );
+        }
+
+        const decimalPart = numericInput.split(".")[1];
+
+        if (decimalPart && decimalPart.length > 6) {
+          throw new Error(
+            `ویژگی «${attribute.name}» حداکثر ۶ رقم اعشار می‌پذیرد`,
+          );
+        }
+
+        return [
+          {
+            attributeId: attribute.id,
+            numericValue,
+          },
+        ];
+      }
+
+      case "SELECT":
+      case "COLOR": {
+        const selectedValueId = Number(attributeValueId);
+
+        if (
+          !attributeValueId ||
+          !Number.isInteger(selectedValueId) ||
+          !attribute.values.some((item) => item.id === selectedValueId)
+        ) {
+          throw new Error(
+            `مقدار انتخاب‌شده برای ویژگی «${attribute.name}» معتبر نیست`,
+          );
+        }
+
+        return [
+          {
+            attributeId: attribute.id,
+            attributeValueId: selectedValueId,
+          },
+        ];
+      }
+
+      case "MULTI_SELECT": {
+        const selectedValueIds = Array.from(
+          new Set(attributeValueIds.map(Number)),
+        );
+
+        if (
+          selectedValueIds.length === 0 ||
+          selectedValueIds.some(
+            (id) =>
+              !Number.isInteger(id) ||
+              !attribute.values.some((item) => item.id === id),
+          )
+        ) {
+          throw new Error(
+            `مقادیر انتخاب‌شده برای ویژگی «${attribute.name}» معتبر نیستند`,
+          );
+        }
+
+        return [
+          {
+            attributeId: attribute.id,
+            attributeValueIds: selectedValueIds,
+          },
+        ];
+      }
+
+      case "BOOLEAN": {
+        if (textValue !== "true" && textValue !== "false") {
+          throw new Error(
+            `مقدار ویژگی «${attribute.name}» باید بله یا خیر باشد`,
+          );
+        }
+
+        return [
+          {
+            attributeId: attribute.id,
+            value: textValue,
+          },
+        ];
+      }
+
+      default:
+        throw new Error(
+          `نوع ویژگی «${attribute.name}» هنوز در فرم مشخصات محصول پشتیبانی نمی‌شود`,
+        );
+    }
+  });
+
   return {
     name: values.name.trim(),
     slug: values.slug.trim() || undefined,
@@ -223,6 +434,7 @@ export function buildPayload(values: FormValues, isEditing: boolean) {
     categoryIds,
     brandId: values.brandId ? Number(values.brandId) : null,
     variants,
+    specifications,
     media: values.media.map((item, index) => ({
       mediaId: item.mediaId,
       alt: item.alt.trim() || null,

@@ -1,0 +1,97 @@
+"use client";
+
+import { LoaderCircle, X } from "lucide-react";
+
+import CategoryFormHeader from "./components/CategoryFormHeader";
+import CategoryGeneralInfo from "./components/CategoryGeneralInfo";
+import CategoryMediaSection from "./components/CategoryMediaSection";
+import CategorySidebar from "./components/CategorySidebar";
+
+import { useCategoryForm } from "./hooks/useCategoryForm";
+
+import type { CategoryFormProps } from "./types/category-form.types";
+
+/**
+ * Renders the connected category create/edit form.
+ *
+ * Category state and business logic are delegated to useCategoryForm.
+ * This component only composes the individual form sections.
+ *
+ * @param props - Optional category identifier or initial category.
+ * @returns Category management form.
+ */
+export default function CategoryForm(props: CategoryFormProps) {
+  const {
+    values,
+    activeParents,
+    loading,
+    saving,
+    loadingParents,
+    error,
+    success,
+    isEditing,
+    updateField,
+    setError,
+    handleSubmit,
+  } = useCategoryForm(props);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-64 items-center justify-center gap-3 text-sm text-gray-500">
+        <LoaderCircle className="animate-spin" size={20} />
+        در حال دریافت اطلاعات دسته‌بندی...
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <CategoryFormHeader isEditing={isEditing} saving={saving} />
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-7 text-red-700"
+        >
+          <span>{error}</span>
+
+          <button
+            type="button"
+            onClick={() => setError("")}
+            aria-label="بستن پیام"
+          >
+            <X size={18} />
+          </button>
+        </div>
+      )}
+
+      {success && (
+        <div
+          role="status"
+          className="rounded-xl border border-[#dce8d6] bg-[#edf4e9] p-4 text-sm text-[#315b3d]"
+        >
+          {success}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="space-y-6 xl:col-span-2">
+          <CategoryGeneralInfo
+            values={values}
+            activeParents={activeParents}
+            loadingParents={loadingParents}
+            updateField={updateField}
+          />
+
+          <CategoryMediaSection values={values} updateField={updateField} />
+        </div>
+
+        <CategorySidebar
+          values={values}
+          updateField={updateField}
+          saving={saving}
+        />
+      </div>
+    </form>
+  );
+}

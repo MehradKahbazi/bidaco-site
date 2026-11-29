@@ -49,7 +49,9 @@ export default function AttributeDeleteDialog({
         </h2>
 
         <p className="mt-2 text-sm leading-7 text-gray-500">
-          آیا از حذف ویژگی «{attribute.name}» مطمئنی؟
+          آیا از حذف ویژگی «{attribute.name}» مطمئنی؟ این عملیات فقط زمانی انجام
+          می‌شود که ویژگی مقدار انتخابی یا وابستگی ثبت‌شده به محصولات نداشته
+          باشد.
         </p>
 
         <div className="mt-6 flex gap-3">

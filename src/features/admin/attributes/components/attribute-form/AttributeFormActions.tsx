@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Save } from "lucide-react";
+import { LoaderCircle, Save } from "lucide-react";
 
 /**
  * Props accepted by the attribute form actions.
@@ -7,25 +7,38 @@ import { Save } from "lucide-react";
 type AttributeFormActionsProps = {
   /** Determines whether the form is editing an existing attribute. */
   isEditing: boolean;
+  /** Determines whether a submission is in progress. */
+  isSubmitting: boolean;
 };
 
 /**
  * Renders the submit and cancel actions.
  *
- * @param props - Form mode used to determine the submit label.
+ * @param props - Form mode and submission state.
  * @returns The attribute form action buttons.
  */
 export default function AttributeFormActions({
   isEditing,
+  isSubmitting,
 }: AttributeFormActionsProps) {
   return (
     <div className="flex flex-col gap-3">
       <button
         type="submit"
-        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123f35] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#1b5548]"
+        disabled={isSubmitting}
+        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123f35] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <Save size={17} />
-        {isEditing ? "ثبت تغییرات" : "ثبت ویژگی"}
+        {isSubmitting ? (
+          <LoaderCircle size={17} className="animate-spin" />
+        ) : (
+          <Save size={17} />
+        )}
+
+        {isSubmitting
+          ? "در حال ثبت..."
+          : isEditing
+            ? "ثبت تغییرات"
+            : "ثبت ویژگی"}
       </button>
 
       <Link

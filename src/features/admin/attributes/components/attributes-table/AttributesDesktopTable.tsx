@@ -14,7 +14,7 @@ type AttributesDesktopTableProps = {
   /** Total number of attributes before filtering. */
   total: number;
   /** Toggles an attribute status. */
-  onToggle: (attribute: MockAdminAttribute) => void;
+  onToggle: (attribute: MockAdminAttribute) => void | Promise<void>;
   /** Requests deletion of an attribute. */
   onDelete: (attribute: MockAdminAttribute) => void;
 };

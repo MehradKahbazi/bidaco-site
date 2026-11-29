@@ -3,10 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { proxyAuthenticatedUserRequest } from "@/lib/api/auth-bff";
 
 /**
- * Catalog resources that the product form is allowed to read.
- *
- * This allowlist prevents the catch-all route from becoming an unrestricted
- * proxy to arbitrary administrative backend endpoints.
+ * Catalog resources available through the authenticated BFF.
  */
 const ALLOWED_CATALOG_RESOURCES = new Set([
   "categories",
@@ -17,8 +14,6 @@ const ALLOWED_CATALOG_RESOURCES = new Set([
 
 /**
  * Defines the dynamic path parameters for catalog requests.
- *
- * @property path - URL segments following /api/admin/catalog/.
  */
 type CatalogRouteContext = {
   params: Promise<{
@@ -27,18 +22,54 @@ type CatalogRouteContext = {
 };
 
 /**
- * Retrieves an administrative catalog resource for product-form selectors.
+ * Validates paths supported by the catalog proxy.
  *
- * Supported resources:
- * - categories
- * - brands
- * - warehouses
- * - attributes
+ * @param path - URL segments following the catalog route.
+ * @returns Whether the requested path is allowed.
+ */
+function isAllowedPath(path: string[]): boolean {
+  if (!Array.isArray(path) || path.length === 0) {
+    return false;
+  }
+
+  const [resource, ...nestedSegments] = path;
+
+  if (!ALLOWED_CATALOG_RESOURCES.has(resource)) {
+    return false;
+  }
+
+  if (resource !== "attributes") {
+    return nestedSegments.length === 0;
+  }
+
+  if (nestedSegments.length === 0) {
+    return true;
+  }
+
+  if (nestedSegments.length === 1 && /^\d+$/.test(nestedSegments[0])) {
+    return true;
+  }
+
+  if (
+    nestedSegments.length === 2 &&
+    /^\d+$/.test(nestedSegments[0]) &&
+    nestedSegments[1] === "values"
+  ) {
+    return true;
+  }
+
+  return (
+    nestedSegments.length === 3 &&
+    /^\d+$/.test(nestedSegments[0]) &&
+    nestedSegments[1] === "values" &&
+    /^\d+$/.test(nestedSegments[2])
+  );
+}
+
+/**
+ * Proxies an allowed catalog GET request to the backend.
  *
- * The backend remains responsible for authentication, permissions,
- * soft-delete filtering, and data validation.
- *
- * @param request - Incoming storefront API request.
+ * @param request - Incoming storefront request.
  * @param context - Dynamic resource path.
  * @returns Backend response with its original HTTP status.
  */
@@ -48,37 +79,11 @@ export async function GET(
 ): Promise<NextResponse> {
   const { path } = await context.params;
 
-  if (!Array.isArray(path) || path.length === 0) {
+  if (!isAllowedPath(path)) {
     return NextResponse.json(
       {
         success: false,
         message: "مسیر درخواست معتبر نیست",
-      },
-      { status: 400 },
-    );
-  }
-
-  const [resource, ...nestedSegments] = path;
-
-  if (!ALLOWED_CATALOG_RESOURCES.has(resource)) {
-    return NextResponse.json(
-      {
-        success: false,
-        message: "دسترسی به این منبع مجاز نیست",
-      },
-      { status: 404 },
-    );
-  }
-
-  /**
-   * The product form currently needs collection-level GET endpoints only.
-   * Nested paths are rejected to keep this proxy deliberately narrow.
-   */
-  if (nestedSegments.length > 0) {
-    return NextResponse.json(
-      {
-        success: false,
-        message: "مسیر درخواست پشتیبانی نمی‌شود",
       },
       { status: 404 },
     );
@@ -86,5 +91,121 @@ export async function GET(
 
   const query = request.nextUrl.search;
 
-  return proxyAuthenticatedUserRequest(request, `/admin/${resource}${query}`);
+  return proxyAuthenticatedUserRequest(
+    request,
+    `/admin/${path.join("/")}${query}`,
+  );
+}
+
+/**
+ * Proxies an allowed catalog POST request to the backend.
+ *
+ * @param request - Incoming storefront request.
+ * @param context - Dynamic resource path.
+ * @returns Backend response with its original HTTP status.
+ */
+export async function POST(
+  request: NextRequest,
+  context: CatalogRouteContext,
+): Promise<NextResponse> {
+  const { path } = await context.params;
+
+  const isAttributeCreation = path.length === 1 && path[0] === "attributes";
+
+  const isAttributeValueCreation =
+    path.length === 3 &&
+    path[0] === "attributes" &&
+    /^\d+$/.test(path[1]) &&
+    path[2] === "values";
+
+  if (
+    !isAllowedPath(path) ||
+    (!isAttributeCreation && !isAttributeValueCreation)
+  ) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "مسیر درخواست معتبر نیست",
+      },
+      { status: 404 },
+    );
+  }
+
+  return proxyAuthenticatedUserRequest(request, `/admin/${path.join("/")}`);
+}
+
+/**
+ * Proxies allowed catalog PATCH requests to the backend.
+ *
+ * PATCH is supported for attributes and their selectable values.
+ *
+ * @param request - Incoming storefront request.
+ * @param context - Dynamic resource path.
+ * @returns Backend response with its original HTTP status.
+ */
+export async function PATCH(
+  request: NextRequest,
+  context: CatalogRouteContext,
+): Promise<NextResponse> {
+  const { path } = await context.params;
+
+  const isAttributeUpdate =
+    path.length === 2 && path[0] === "attributes" && /^\d+$/.test(path[1]);
+
+  const isAttributeValueUpdate =
+    path.length === 4 &&
+    path[0] === "attributes" &&
+    /^\d+$/.test(path[1]) &&
+    path[2] === "values" &&
+    /^\d+$/.test(path[3]);
+
+  if (!isAttributeUpdate && !isAttributeValueUpdate) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "مسیر درخواست معتبر نیست",
+      },
+      { status: 404 },
+    );
+  }
+
+  return proxyAuthenticatedUserRequest(request, `/admin/${path.join("/")}`);
+}
+
+/**
+ * Proxies allowed catalog DELETE requests to the backend.
+ *
+ * DELETE is supported for attributes and their selectable values.
+ *
+ * @param request - Incoming storefront request.
+ * @param context - Dynamic resource path.
+ * @returns Backend response with its original HTTP status.
+ */
+export async function DELETE(
+  request: NextRequest,
+  context: CatalogRouteContext,
+): Promise<NextResponse> {
+  const { path } = await context.params;
+
+  const isAttributeDeletion =
+    path.length === 2 && path[0] === "attributes" && /^\d+$/.test(path[1]);
+
+  const isAttributeValueDeletion =
+    path.length === 4 &&
+    path[0] === "attributes" &&
+    /^\d+$/.test(path[1]) &&
+    path[2] === "values" &&
+    /^\d+$/.test(path[3]);
+
+  if (!isAttributeDeletion && !isAttributeValueDeletion) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "مسیر درخواست معتبر نیست",
+      },
+      { status: 404 },
+    );
+  }
+
+  return proxyAuthenticatedUserRequest(request, `/admin/${path.join("/")}`);
 }
