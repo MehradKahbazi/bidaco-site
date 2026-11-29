@@ -8,7 +8,6 @@ import type {
 type CategorySidebarProps = {
   values: CategoryFormValues;
   updateField: UpdateCategoryFormField;
-  saving: boolean;
 };
 
 const inputClass =
@@ -25,7 +24,6 @@ const labelClass = "mb-2 block text-sm font-medium text-gray-700";
 export default function CategorySidebar({
   values,
   updateField,
-  saving,
 }: CategorySidebarProps) {
   return (
     <div className="space-y-6">
@@ -73,14 +71,6 @@ export default function CategorySidebar({
           </div>
         </div>
       </section>
-
-      <button
-        type="submit"
-        disabled={saving}
-        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#1b5547] disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {saving ? "در حال ذخیره..." : "ذخیره دسته‌بندی"}
-      </button>
     </div>
   );
 }

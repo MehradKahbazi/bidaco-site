@@ -86,11 +86,7 @@ export default function CategoryForm(props: CategoryFormProps) {
           <CategoryMediaSection values={values} updateField={updateField} />
         </div>
 
-        <CategorySidebar
-          values={values}
-          updateField={updateField}
-          saving={saving}
-        />
+        <CategorySidebar values={values} updateField={updateField} />
       </div>
     </form>
   );
