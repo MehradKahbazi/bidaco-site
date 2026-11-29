@@ -63,14 +63,29 @@ export function mapLegacyCategory(category: AdminCategory): CategoryFormValues {
  *
  * @param values - Current editable form values.
  * @returns Payload accepted by the category API.
+ * @throws Error when the selected parent ID is invalid.
  */
 export function buildCategoryPayload(values: CategoryFormValues) {
+  const rawParentId = values.parentId.trim();
+
+  let parentId: number | null = null;
+
+  if (rawParentId) {
+    parentId = Number(rawParentId);
+
+    if (!Number.isSafeInteger(parentId) || parentId <= 0) {
+      throw new Error("دسته‌بندی والد انتخاب‌شده معتبر نیست.");
+    }
+  }
+
+  const slug = values.slug.trim();
+
   return {
     name: values.title.trim(),
-    slug: values.slug.trim() || undefined,
+    slug: slug || undefined,
     description: values.description.trim() || null,
     image: values.image.trim() || null,
-    parentId: values.parentId ? Number(values.parentId) : null,
+    parentId,
     active: values.status === "active",
   };
 }
