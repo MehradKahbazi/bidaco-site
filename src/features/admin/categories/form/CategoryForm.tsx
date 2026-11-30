@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, RefreshCw, X } from "lucide-react";
+import { LoaderCircle, X } from "lucide-react";
 
 import CategoryFormHeader from "./components/CategoryFormHeader";
 import CategoryGeneralInfo from "./components/CategoryGeneralInfo";
@@ -8,68 +8,46 @@ import CategoryMediaSection from "./components/CategoryMediaSection";
 import CategorySidebar from "./components/CategorySidebar";
 
 import { useCategoryForm } from "./hooks/useCategoryForm";
+import { useCategoryMediaUpload } from "./hooks/useCategoryMediaUpload";
 
 import type { CategoryFormProps } from "./types/category-form.types";
 
 /**
  * Renders the connected category create/edit form.
  *
- * Category state and business logic are delegated to useCategoryForm.
- * This component only composes the individual form sections.
+ * Form state, API requests and media uploads are delegated to hooks.
  *
- * @param props - Optional category identifier or initial category.
+ * @param props - Category identifier and public media base URL.
  * @returns Category management form.
  */
-export default function CategoryForm(props: CategoryFormProps) {
+export default function CategoryForm({
+  mediaBaseUrl = "",
+  ...formProps
+}: CategoryFormProps) {
   const {
     values,
     activeParents,
     loading,
-    loadingParents,
-    loadFailed,
-    retryLoad,
     saving,
+    loadingParents,
     error,
     success,
     isEditing,
     updateField,
     setError,
     handleSubmit,
-  } = useCategoryForm(props);
+  } = useCategoryForm(formProps);
 
-  /**
-   * Displays the loading state while category data is being retrieved.
-   */
+  const { uploading, uploadMedia } = useCategoryMediaUpload({
+    updateField,
+    setError,
+  });
+
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center gap-3 text-sm text-gray-500">
         <LoaderCircle className="animate-spin" size={20} />
         در حال دریافت اطلاعات دسته‌بندی...
-      </div>
-    );
-  }
-
-  /**
-   * Prevents displaying an empty form when loading category data fails.
-   */
-  if (loadFailed) {
-    return (
-      <div
-        role="alert"
-        className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-2xl border border-red-200 bg-red-50 p-6 text-center"
-      >
-        <p className="max-w-xl text-sm leading-7 text-red-700">
-          {error || "دریافت اطلاعات دسته‌بندی با خطا مواجه شد."}
-        </p>
-
-        <button
-          type="button"
-          onClick={retryLoad}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#0d3029]"
-        >
-          <RefreshCw size={16} />
-          تلاش مجدد
-        </button>
       </div>
     );
   }
@@ -113,7 +91,13 @@ export default function CategoryForm(props: CategoryFormProps) {
             updateField={updateField}
           />
 
-          <CategoryMediaSection values={values} updateField={updateField} />
+          <CategoryMediaSection
+            values={values}
+            updateField={updateField}
+            mediaBaseUrl={mediaBaseUrl}
+            uploading={uploading}
+            uploadMedia={uploadMedia}
+          />
         </div>
 
         <CategorySidebar values={values} updateField={updateField} />

@@ -12,13 +12,25 @@ type EditCategoryPageProps = {
 };
 
 /**
+ * Resolves the public static media directory from the backend URL.
+ *
+ * @returns Public static media base URL.
+ */
+function getMediaBaseUrl(): string {
+  const apiBaseUrl = process.env.API_BASE_URL;
+
+  if (!apiBaseUrl) {
+    return "";
+  }
+
+  return new URL("/static/", new URL(apiBaseUrl).origin).toString();
+}
+
+/**
  * Renders the category edit page.
  *
- * The category is loaded by CategoryForm through the authenticated
- * same-origin admin API route.
- *
  * @param props - Dynamic route parameters.
- * @returns Category edit form or the Next.js not-found page for invalid IDs.
+ * @returns Category edit form or the not-found page for invalid IDs.
  */
 export default async function EditCategoryPage({
   params,
@@ -30,5 +42,10 @@ export default async function EditCategoryPage({
     notFound();
   }
 
-  return <CategoryForm categoryId={String(categoryId)} />;
+  return (
+    <CategoryForm
+      categoryId={String(categoryId)}
+      mediaBaseUrl={getMediaBaseUrl()}
+    />
+  );
 }

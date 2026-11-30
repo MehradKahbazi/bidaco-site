@@ -21,6 +21,7 @@ export type CategoryFormValues = {
 export type CategoryFormProps = {
   categoryId?: string;
   initialCategory?: AdminCategory;
+  mediaBaseUrl?: string;
 };
 
 /**
