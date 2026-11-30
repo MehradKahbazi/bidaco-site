@@ -10,22 +10,21 @@ import ProductDetailView from "./ProductDetailView";
  * Props accepted by the product detail page content.
  */
 type ProductDetailPageContentProps = {
-  /** Dynamic product slug. */
-  slug: string;
+  /** Dynamic route parameters. */
+  params: Promise<{ slug: string }>;
 };
 
 /**
  * Fetches the product and handles API errors.
  *
- * A missing product is converted to Next.js notFound().
- * Other API errors are rethrown so they are not silently hidden.
- *
- * @param props Product slug.
+ * @param props Dynamic route parameters.
  * @returns Complete product detail view.
  */
 export default async function ProductDetailPageContent({
-  slug,
+  params,
 }: ProductDetailPageContentProps) {
+  const { slug } = await params;
+
   let product: StorefrontProductDetail;
 
   try {

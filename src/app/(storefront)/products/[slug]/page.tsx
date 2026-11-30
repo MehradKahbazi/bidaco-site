@@ -8,6 +8,12 @@ import ProductDetailPageContent from "@/features/products/components/detail/Prod
 import ProductPageSkeleton from "@/features/products/components/detail/ProductPageSkeleton";
 
 /**
+ * Product details depend on uncached runtime API data.
+ * Render this route on demand instead of attempting instant prerendering.
+ */
+export const instant = false;
+
+/**
  * Props accepted by the dynamic product detail route.
  */
 type ProductPageProps = {
@@ -51,7 +57,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   return (
     <Suspense fallback={<ProductPageSkeleton />}>
-      <ProductDetailPageContent slug={slug} />
+      <ProductDetailPageContent params={params} />
     </Suspense>
   );
 }
