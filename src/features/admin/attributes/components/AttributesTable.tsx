@@ -39,7 +39,7 @@ const ATTRIBUTE_TYPE_MAP: Record<AttributeType, MockAttributeType> = {
  * Converts an API attribute into the current table presentation model.
  *
  * @param attribute - Attribute returned by the backend.
- * @returns Attribute formatted for the table components.
+ * @returns Attribute formatted for the existing table components.
  */
 function mapAttributeToTableItem(
   attribute: AdminAttribute,
@@ -168,17 +168,17 @@ export default function AttributesTable() {
   ).length;
 
   /**
-   * Updates the active state of an attribute through the backend.
+   * Updates an attribute's active status through the backend.
    *
-   * Local state changes only after the API confirms the update.
+   * The local table state changes only after the API confirms success.
    *
-   * @param attribute - Attribute whose active state should change.
+   * @param attribute - Attribute whose status should change.
    * @returns Promise resolved after the update request finishes.
    */
   const toggleStatus = async (attribute: MockAdminAttribute): Promise<void> => {
     const attributeId = Number(attribute.id);
 
-    if (!Number.isSafeInteger(attributeId) || attributeId <= 0) {
+    if (!Number.isInteger(attributeId) || attributeId <= 0) {
       setError("شناسه ویژگی معتبر نیست.");
       return;
     }
@@ -202,9 +202,9 @@ export default function AttributesTable() {
       );
 
       setNotice(
-        nextActive
-          ? `ویژگی «${attribute.name}» فعال شد.`
-          : `ویژگی «${attribute.name}» غیرفعال شد.`,
+        `ویژگی «${attribute.name}» با موفقیت ${
+          nextActive ? "فعال" : "غیرفعال"
+        } شد.`,
       );
     } catch (requestError) {
       setError(
