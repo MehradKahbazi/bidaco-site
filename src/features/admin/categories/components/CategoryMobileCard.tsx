@@ -53,7 +53,9 @@ export default function CategoryMobileCard({
             شناسه: {category.id.toLocaleString("fa-IR")}
           </p>
 
-          <p className="mt-1 text-xs text-gray-500">تعداد محصولات: —</p>
+          <p className="mt-1 text-xs text-gray-500">
+            تعداد محصولات: {category.productCount.toLocaleString("fa-IR")}
+          </p>
         </div>
       </div>
 

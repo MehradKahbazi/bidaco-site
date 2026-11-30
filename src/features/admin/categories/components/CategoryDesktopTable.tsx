@@ -97,7 +97,9 @@ export default function CategoryDesktopTable({
                     {parentCategory?.name ?? "—"}
                   </td>
 
-                  <td className="px-5 py-4 text-sm text-gray-600">—</td>
+                  <td className="px-5 py-4 text-sm text-gray-600">
+                    {category.productCount.toLocaleString("fa-IR")}
+                  </td>
 
                   <td className="px-5 py-4">
                     <CategoryStatusBadge active={category.active} />

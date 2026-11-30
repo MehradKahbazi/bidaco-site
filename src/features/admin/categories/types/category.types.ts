@@ -43,6 +43,9 @@ export type AdminCategoryApi = {
   /** Indicates whether the category is active. */
   active: boolean;
 
+  /** Number of products associated with the category. */
+  productCount: number;
+
   /** Date when the category was created. */
   createdAt: string;
 
