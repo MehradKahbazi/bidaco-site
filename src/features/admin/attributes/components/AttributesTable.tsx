@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, X, RefreshCw } from "lucide-react";
 
@@ -9,9 +9,7 @@ import {
   getAdminAttributes,
   updateAdminAttribute,
 } from "../api/attributes.api";
-
 import type { AdminAttribute, AttributeType } from "../types/attribute.types";
-
 import type {
   MockAdminAttribute,
   MockAttributeType,
@@ -28,9 +26,6 @@ import type {
   AttributeTypeFilter,
 } from "./attributes-table/attributes-table.types";
 
-/**
- * Maps backend attribute types to the existing table presentation types.
- */
 const ATTRIBUTE_TYPE_MAP: Record<AttributeType, MockAttributeType> = {
   TEXT: "text",
   NUMBER: "number",
@@ -44,7 +39,7 @@ const ATTRIBUTE_TYPE_MAP: Record<AttributeType, MockAttributeType> = {
  * Converts an API attribute into the current table presentation model.
  *
  * @param attribute - Attribute returned by the backend.
- * @returns Attribute formatted for the existing table components.
+ * @returns Attribute formatted for the table components.
  */
 function mapAttributeToTableItem(
   attribute: AdminAttribute,
@@ -66,7 +61,7 @@ function mapAttributeToTableItem(
  * Renders the administrative attributes page.
  *
  * Retrieves attributes from the backend and manages table filters,
- * loading state, status updates, deletion, and request errors.
+ * loading state, status updates, and deletion.
  *
  * @returns The complete attributes management page.
  */
@@ -76,20 +71,11 @@ export default function AttributesTable() {
   const [typeFilter, setTypeFilter] = useState<AttributeTypeFilter>("all");
   const [statusFilter, setStatusFilter] =
     useState<AttributeStatusFilter>("all");
-
   const [attributeToDelete, setAttributeToDelete] =
     useState<MockAdminAttribute | null>(null);
-
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-
-  /**
-   * Tracks attribute IDs currently being updated.
-   *
-   * A ref prevents duplicate requests before React completes a re-render.
-   */
-  const updatingAttributeIdsRef = useRef<Set<string>>(new Set());
 
   /**
    * Retrieves the latest attributes from the backend.
@@ -123,20 +109,16 @@ export default function AttributesTable() {
     [],
   );
 
-  /**
-   * Loads attributes when the component mounts.
-   */
   useEffect(() => {
     let isActive = true;
 
-    const fetchAttributes = async () => {
-      try {
-        const response = await getAdminAttributes();
-
+    getAdminAttributes()
+      .then((response) => {
         if (isActive) {
           setAttributes(response.map(mapAttributeToTableItem));
         }
-      } catch (requestError) {
+      })
+      .catch((requestError: unknown) => {
         if (isActive) {
           setError(
             requestError instanceof Error
@@ -144,14 +126,12 @@ export default function AttributesTable() {
               : "دریافت فهرست ویژگی‌ها با خطا مواجه شد.",
           );
         }
-      } finally {
+      })
+      .finally(() => {
         if (isActive) {
           setIsLoading(false);
         }
-      }
-    };
-
-    void fetchAttributes();
+      });
 
     return () => {
       isActive = false;
@@ -179,68 +159,52 @@ export default function AttributesTable() {
     });
   }, [attributes, search, typeFilter, statusFilter]);
 
-  /**
-   * Counts active attributes.
-   */
   const activeCount = attributes.filter(
     (attribute) => attribute.status === "active",
   ).length;
 
-  /**
-   * Counts filterable attributes.
-   */
   const filterableCount = attributes.filter(
     (attribute) => attribute.isFilterable,
   ).length;
 
   /**
-   * Updates an attribute's active status through the backend.
+   * Updates the active state of an attribute through the backend.
    *
-   * The table is updated only after the API confirms success.
-   * If the request fails, the previous status remains unchanged.
+   * Local state changes only after the API confirms the update.
    *
-   * @param attribute - Attribute whose status should change.
+   * @param attribute - Attribute whose active state should change.
    * @returns Promise resolved after the update request finishes.
    */
   const toggleStatus = async (attribute: MockAdminAttribute): Promise<void> => {
     const attributeId = Number(attribute.id);
 
-    if (!Number.isInteger(attributeId) || attributeId <= 0) {
+    if (!Number.isSafeInteger(attributeId) || attributeId <= 0) {
       setError("شناسه ویژگی معتبر نیست.");
-      return;
-    }
-
-    if (updatingAttributeIdsRef.current.has(attribute.id)) {
       return;
     }
 
     const nextActive = attribute.status !== "active";
 
-    updatingAttributeIdsRef.current.add(attribute.id);
-
     setError("");
     setNotice("");
 
     try {
-      await updateAdminAttribute(attributeId, {
+      const updatedAttribute = await updateAdminAttribute(attributeId, {
         active: nextActive,
       });
 
       setAttributes((current) =>
         current.map((item) =>
           item.id === attribute.id
-            ? {
-                ...item,
-                status: nextActive ? "active" : "inactive",
-              }
+            ? mapAttributeToTableItem(updatedAttribute)
             : item,
         ),
       );
 
       setNotice(
-        `ویژگی «${attribute.name}» با موفقیت ${
-          nextActive ? "فعال" : "غیرفعال"
-        } شد.`,
+        nextActive
+          ? `ویژگی «${attribute.name}» فعال شد.`
+          : `ویژگی «${attribute.name}» غیرفعال شد.`,
       );
     } catch (requestError) {
       setError(
@@ -248,8 +212,6 @@ export default function AttributesTable() {
           ? requestError.message
           : "تغییر وضعیت ویژگی با خطا مواجه شد.",
       );
-    } finally {
-      updatingAttributeIdsRef.current.delete(attribute.id);
     }
   };
 
@@ -296,7 +258,6 @@ export default function AttributesTable() {
    * Requests deletion confirmation for an attribute.
    *
    * @param attribute - Attribute selected for deletion.
-   * @returns Nothing.
    */
   const requestDelete = (attribute: MockAdminAttribute): void => {
     setAttributeToDelete(attribute);

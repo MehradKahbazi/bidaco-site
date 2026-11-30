@@ -11,7 +11,7 @@ import { InfoItem, StatusBadge } from "./AttributeStatus";
 type AttributesMobileListProps = {
   /** Attributes matching the current filters. */
   attributes: MockAdminAttribute[];
-  /** Toggles an attribute status. */
+  /** Updates an attribute active state. */
   onToggle: (attribute: MockAdminAttribute) => void | Promise<void>;
   /** Requests deletion of an attribute. */
   onDelete: (attribute: MockAdminAttribute) => void;
@@ -61,11 +61,6 @@ export default function AttributesMobileList({
             <InfoItem
               label="قابل فیلتر"
               value={attribute.isFilterable ? "بله" : "خیر"}
-            />
-
-            <InfoItem
-              label="ضروری"
-              value={attribute.isRequired ? "بله" : "خیر"}
             />
           </div>
 
