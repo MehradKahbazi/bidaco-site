@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   X,
   ChevronLeft,
+  Building2,
 } from "lucide-react";
 
 type AdminSidebarProps = {
@@ -54,6 +55,11 @@ const menuGroups = [
         icon: SlidersHorizontal,
       },
       { label: "موجودی انبار", href: "/admin/inventory", icon: Warehouse },
+      {
+        label: "مدیریت انبارها",
+        href: "/admin/warehouses",
+        icon: Building2,
+      },
       { label: "سفارش‌ها", href: "/admin/orders", icon: ShoppingCart },
       {
         label: "تخفیف‌ها",

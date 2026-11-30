@@ -166,10 +166,33 @@ export function useCategoryForm({
       return;
     }
 
+    setError("");
+    setSuccess("");
+
     // Validate category name.
-    if (!values.title.trim()) {
+    const name = values.title.trim();
+
+    if (!name) {
       setError("نام دسته‌بندی را وارد کن.");
-      setSuccess("");
+      return;
+    }
+
+    if (name.length > 200) {
+      setError("نام دسته‌بندی نمی‌تواند بیشتر از ۲۰۰ کاراکتر باشد.");
+      return;
+    }
+
+    // Validate slug.
+    const slug = values.slug.trim();
+
+    if (slug.length > 220) {
+      setError("اسلاگ دسته‌بندی نمی‌تواند بیشتر از ۲۲۰ کاراکتر باشد.");
+      return;
+    }
+
+    // Validate image length.
+    if (values.image.trim().length > 500) {
+      setError("آدرس تصویر نمی‌تواند بیشتر از ۵۰۰ کاراکتر باشد.");
       return;
     }
 
@@ -178,15 +201,10 @@ export function useCategoryForm({
       setError(
         "شناسه دسته‌بندی معتبر نیست. صفحه ویرایش باید با شناسه واقعی API باز شود.",
       );
-      setSuccess("");
       return;
     }
 
-    // Lock the form before starting the request.
     submissionLockRef.current = true;
-
-    setError("");
-    setSuccess("");
     setSaving(true);
 
     try {
@@ -194,11 +212,9 @@ export function useCategoryForm({
 
       if (isEditing && parsedCategoryId) {
         await updateAdminCategory(parsedCategoryId, payload);
-
         setSuccess("دسته‌بندی با موفقیت به‌روزرسانی شد.");
       } else {
         await createAdminCategory(payload);
-
         setSuccess("دسته‌بندی با موفقیت ایجاد شد.");
       }
 
