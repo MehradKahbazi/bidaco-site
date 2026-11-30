@@ -39,8 +39,10 @@ export type UseCategoryFormReturn = {
   activeParents: AdminCategoryApi[];
 
   loading: boolean;
-  saving: boolean;
   loadingParents: boolean;
+  loadFailed: boolean;
+  retryLoad: () => void;
+  saving: boolean;
 
   error: string;
   success: string;

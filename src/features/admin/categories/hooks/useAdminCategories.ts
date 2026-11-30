@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  adminCategoryKeys,
   deleteAdminCategory,
   getAdminCategories,
   updateAdminCategory,
@@ -10,89 +12,86 @@ import {
 
 import type { AdminCategoryApi } from "../types/category.types";
 
+type CategoryStatusFilter = "all" | "active" | "inactive";
+
 /**
  * Manages category listing data and administrative actions.
  *
- * @remarks
- * This hook owns category loading, local search and status filtering,
- * activation changes, deletion, and notification messages.
- *
- * @returns Category listing state and action handlers.
+ * Category data is managed through TanStack Query.
+ * Mutations update the query cache after successful API requests.
  */
 export default function useAdminCategories() {
-  const [categories, setCategories] = useState<AdminCategoryApi[]>([]);
-  const [searchInput, setSearchInput] = useState("");
-  const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
+  const queryClient = useQueryClient();
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [searchInput, setSearchInput] = useState("");
+  const [status, setStatus] = useState<CategoryStatusFilter>("all");
 
   const [categoryToDelete, setCategoryToDelete] =
     useState<AdminCategoryApi | null>(null);
 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [isQueryErrorDismissed, setIsQueryErrorDismissed] = useState(false);
 
   /**
-   * Loads all categories from the administration API.
+   * Retrieves categories and stores them in the query cache.
    */
-  const loadCategories = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
+  const categoriesQuery = useQuery({
+    queryKey: adminCategoryKeys.list(),
+    queryFn: getAdminCategories,
+  });
 
-    try {
-      const result = await getAdminCategories();
-      setCategories(result);
-    } catch (requestError) {
-      setCategories([]);
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "دریافت فهرست دسته‌بندی‌ها با خطا مواجه شد",
+  const categories = categoriesQuery.data ?? [];
+
+  /**
+   * Changes the active status of a category.
+   */
+  const updateMutation = useMutation({
+    mutationFn: ({ category }: { category: AdminCategoryApi }) =>
+      updateAdminCategory(category.id, {
+        active: !category.active,
+      }),
+
+    onSuccess: (updatedCategory, { category }) => {
+      queryClient.setQueryData<AdminCategoryApi[]>(
+        adminCategoryKeys.list(),
+        (current) =>
+          current?.map((item) =>
+            item.id === category.id
+              ? {
+                  ...updatedCategory,
+                  // The update endpoint may not return this admin-only field.
+                  productCount: item.productCount,
+                }
+              : item,
+          ) ?? [],
       );
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+
+      setNotice(`وضعیت دسته‌بندی «${category.name}» با موفقیت تغییر کرد.`);
+    },
+  });
 
   /**
-   * Loads categories when the listing is mounted.
-   *
-   * State updates happen after the asynchronous request resolves,
-   * avoiding synchronous state updates inside the effect.
+   * Deletes a category.
    */
-  useEffect(() => {
-    let isMounted = true;
+  const deleteMutation = useMutation({
+    mutationFn: (category: AdminCategoryApi) =>
+      deleteAdminCategory(category.id),
 
-    getAdminCategories()
-      .then((result) => {
-        if (isMounted) {
-          setCategories(result);
-        }
-      })
-      .catch((requestError) => {
-        if (isMounted) {
-          setCategories([]);
-          setError(
-            requestError instanceof Error
-              ? requestError.message
-              : "دریافت فهرست دسته‌بندی‌ها با خطا مواجه شد",
-          );
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false);
-        }
-      });
+    onSuccess: (_result, category) => {
+      queryClient.setQueryData<AdminCategoryApi[]>(
+        adminCategoryKeys.list(),
+        (current) => current?.filter((item) => item.id !== category.id) ?? [],
+      );
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+      setNotice(`دسته‌بندی «${category.name}» با موفقیت حذف شد.`);
+
+      setCategoryToDelete(null);
+    },
+  });
+
   /**
-   * Filters categories by name, slug, identifier, and active status.
+   * Filters categories by name, slug, identifier, and status.
    */
   const filteredCategories = useMemo(() => {
     const normalizedSearch = searchInput.trim().toLowerCase();
@@ -114,95 +113,82 @@ export default function useAdminCategories() {
   }, [categories, searchInput, status]);
 
   /**
-   * Changes a category's active status through the API.
-   *
-   * @param category - Category whose status should change.
+   * Reloads categories from the API.
+   */
+  const loadCategories = useCallback(async () => {
+    setError("");
+    setIsQueryErrorDismissed(false);
+
+    const result = await categoriesQuery.refetch();
+
+    if (result.error) {
+      setError(
+        result.error instanceof Error
+          ? result.error.message
+          : "دریافت فهرست دسته‌بندی‌ها با خطا مواجه شد",
+      );
+    }
+  }, [categoriesQuery.refetch]);
+
+  /**
+   * Toggles the active status of a category.
    */
   const toggleStatus = useCallback(
     async (category: AdminCategoryApi) => {
-      if (isUpdating) return;
+      if (updateMutation.isPending) return;
 
-      setIsUpdating(true);
       setError("");
 
       try {
-        const updatedCategory = await updateAdminCategory(category.id, {
-          active: !category.active,
-        });
-
-        setCategories((current) =>
-          current.map((item) =>
-            item.id === category.id ? updatedCategory : item,
-          ),
-        );
-
-        setNotice(`وضعیت دسته‌بندی «${category.name}» با موفقیت تغییر کرد.`);
+        await updateMutation.mutateAsync({ category });
       } catch (requestError) {
         setError(
           requestError instanceof Error
             ? requestError.message
             : "تغییر وضعیت دسته‌بندی با خطا مواجه شد",
         );
-      } finally {
-        setIsUpdating(false);
       }
     },
-    [isUpdating],
+    [updateMutation],
   );
 
   /**
-   * Opens the deletion confirmation for a category.
-   *
-   * @param category - Category selected for deletion.
+   * Opens the deletion confirmation dialog.
    */
   const requestDelete = useCallback((category: AdminCategoryApi) => {
     setCategoryToDelete(category);
   }, []);
 
   /**
-   * Closes the deletion confirmation.
+   * Closes the deletion confirmation dialog.
    */
   const closeDelete = useCallback(() => {
-    if (!isDeleting) {
+    if (!deleteMutation.isPending) {
       setCategoryToDelete(null);
     }
-  }, [isDeleting]);
+  }, [deleteMutation.isPending]);
 
   /**
-   * Deletes the selected category through the API.
-   *
-   * The category is removed from the listing only after the API confirms
-   * the deletion.
+   * Confirms and executes the selected category deletion.
    */
   const confirmDelete = useCallback(async () => {
-    if (!categoryToDelete || isDeleting) return;
+    if (!categoryToDelete || deleteMutation.isPending) return;
 
-    setIsDeleting(true);
     setError("");
 
     try {
-      await deleteAdminCategory(categoryToDelete.id);
-
-      setCategories((current) =>
-        current.filter((item) => item.id !== categoryToDelete.id),
-      );
-
-      setNotice(`دسته‌بندی «${categoryToDelete.name}» با موفقیت حذف شد.`);
-
-      setCategoryToDelete(null);
+      await deleteMutation.mutateAsync(categoryToDelete);
     } catch (requestError) {
       setError(
         requestError instanceof Error
           ? requestError.message
           : "حذف دسته‌بندی با خطا مواجه شد",
       );
-    } finally {
-      setIsDeleting(false);
     }
-  }, [categoryToDelete, isDeleting]);
+  }, [categoryToDelete, deleteMutation]);
 
   /**
-   * Clears the search and status filters.
+   * Clears search and status filters.
    */
   const resetFilters = useCallback(() => {
     setSearchInput("");
@@ -217,12 +203,16 @@ export default function useAdminCategories() {
   }, []);
 
   /**
-   * Dismisses the error notification.
+   * Dismisses the current error notification.
    */
   const dismissError = useCallback(() => {
     setError("");
+    setIsQueryErrorDismissed(true);
   }, []);
 
+  /**
+   * Calculates category statistics.
+   */
   const statistics = useMemo(
     () => ({
       total: categories.length,
@@ -232,24 +222,36 @@ export default function useAdminCategories() {
     [categories],
   );
 
+  const queryError = categoriesQuery.error;
+
+  const displayedError =
+    error ||
+    (!isQueryErrorDismissed && queryError
+      ? queryError instanceof Error
+        ? queryError.message
+        : "دریافت فهرست دسته‌بندی‌ها با خطا مواجه شد"
+      : "");
+
   return {
     categories,
     filteredCategories,
     searchInput,
     status,
-    isLoading,
-    isUpdating,
-    isDeleting,
+
+    isLoading: categoriesQuery.isLoading,
+    isUpdating: updateMutation.isPending,
+    isDeleting: deleteMutation.isPending,
+
     categoryToDelete,
-    error,
+    error: displayedError,
     notice,
     statistics,
 
     hasFilters: Boolean(searchInput.trim()) || status !== "all",
 
     updateSearchInput: setSearchInput,
-    changeStatus: (value: string) =>
-      setStatus(value as "all" | "active" | "inactive"),
+
+    changeStatus: (value: string) => setStatus(value as CategoryStatusFilter),
 
     resetFilters,
     loadCategories,

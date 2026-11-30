@@ -6,6 +6,21 @@ import type {
 } from "../types/category.types";
 
 /**
+ * Query keys used by the administrative category API.
+ *
+ * @remarks
+ * Centralized query keys keep category queries and mutations
+ * synchronized when cached data needs to be refreshed.
+ */
+export const adminCategoryKeys = {
+  all: ["admin", "categories"] as const,
+  lists: () => [...adminCategoryKeys.all, "list"] as const,
+  list: () => [...adminCategoryKeys.lists()] as const,
+  details: () => [...adminCategoryKeys.all, "detail"] as const,
+  detail: (id: number) => [...adminCategoryKeys.details(), id] as const,
+};
+
+/**
  * Defines the payload required to create a category.
  */
 export type CreateCategoryPayload = {

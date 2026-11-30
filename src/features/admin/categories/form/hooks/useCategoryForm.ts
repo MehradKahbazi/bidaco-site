@@ -58,6 +58,8 @@ export function useCategoryForm({
 
   const [loading, setLoading] = useState(Boolean(categoryId));
   const [loadingParents, setLoadingParents] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const [error, setError] = useState("");
@@ -79,12 +81,18 @@ export function useCategoryForm({
 
     async function loadForm() {
       setLoadingParents(true);
+      setLoadFailed(false);
+      setError("");
 
-      if (categoryId) {
+      if (categoryId || reloadKey > 0) {
         setLoading(true);
       }
 
       try {
+        if (categoryId && !parsedCategoryId) {
+          throw new Error("شناسه دسته‌بندی معتبر نیست.");
+        }
+
         const [categoryList, selectedCategory] = await Promise.all([
           getAdminCategories(),
           categoryId && parsedCategoryId
@@ -104,6 +112,8 @@ export function useCategoryForm({
       } catch (loadError) {
         if (cancelled) return;
 
+        setLoadFailed(true);
+
         setError(
           loadError instanceof Error
             ? loadError.message
@@ -122,7 +132,7 @@ export function useCategoryForm({
     return () => {
       cancelled = true;
     };
-  }, [categoryId, parsedCategoryId, initialCategory]);
+  }, [categoryId, parsedCategoryId, initialCategory, reloadKey]);
 
   /**
    * Returns active categories that can be selected as parents.
@@ -150,6 +160,16 @@ export function useCategoryForm({
     },
     [],
   );
+
+  /**
+   * Retries loading category data after a failed request.
+   */
+  const retryLoad = useCallback(() => {
+    setError("");
+    setLoadFailed(false);
+    setLoading(true);
+    setReloadKey((current) => current + 1);
+  }, []);
 
   /**
    * Creates or updates a category using the admin API.
@@ -237,8 +257,10 @@ export function useCategoryForm({
     activeParents,
 
     loading,
-    saving,
     loadingParents,
+    loadFailed,
+    retryLoad,
+    saving,
 
     error,
     success,
