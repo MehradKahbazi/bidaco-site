@@ -47,6 +47,7 @@ export default function CategoryPageHeader({
             fill
             sizes="180px"
             className="object-contain p-3 mix-blend-multiply"
+            unoptimized
           />
         </div>
       </div>

@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
   X,
   Search,
   UserRound,
-  ChevronDown,
   ChevronLeft,
   PackageSearch,
   Headset,
@@ -15,32 +14,6 @@ import {
   ShoppingBag,
   LogIn,
 } from "lucide-react";
-
-const categories = [
-  {
-    title: "انواع کاغذ",
-    items: [
-      { title: "کاغذ A4", href: "/category/a4-paper" },
-      { title: "کاغذ تحریر", href: "/category/writing-paper" },
-      { title: "کاغذ رنگی", href: "/category/color-paper" },
-    ],
-  },
-  {
-    title: "مقوا و بسته‌بندی",
-    items: [
-      { title: "مقوا", href: "/category/cardboard" },
-      { title: "کاغذ کرافت", href: "/category/kraft-paper" },
-      { title: "ملزومات بسته‌بندی", href: "/category/packaging" },
-    ],
-  },
-  {
-    title: "لوازم اداری",
-    items: [
-      { title: "نوشت‌افزار", href: "/category/stationery" },
-      { title: "لوازم بایگانی", href: "/category/office-supplies" },
-    ],
-  },
-];
 
 type MobileMenuProps = {
   isOpen: boolean;
@@ -54,7 +27,6 @@ const getSnapshot = () => true;
 const getServerSnapshot = () => false;
 
 export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const mounted = useSyncExternalStore(
     subscribe,
     getSnapshot,
@@ -179,47 +151,15 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
               دسته‌بندی محصولات
             </h2>
 
-            <div className="divide-y divide-gray-100">
-              {categories.map((category) => {
-                const isExpanded = expandedCategory === category.title;
+            <Link
+              href="/categories"
+              onClick={onClose}
+              className="flex min-h-14 items-center justify-between rounded-xl bg-[#edf4e9] px-4 text-sm font-semibold text-[#123f35] transition hover:bg-[#e4eddf]"
+            >
+              <span>مشاهده همه دسته‌بندی‌ها</span>
 
-                return (
-                  <div key={category.title}>
-                    <button
-                      type="button"
-                      aria-expanded={isExpanded}
-                      onClick={() =>
-                        setExpandedCategory(isExpanded ? null : category.title)
-                      }
-                      className="flex min-h-14 w-full items-center justify-between gap-3 py-3 text-right text-sm font-semibold text-gray-800"
-                    >
-                      <span>{category.title}</span>
-                      <ChevronDown
-                        size={18}
-                        className={`shrink-0 text-gray-400 transition-transform duration-200 ${
-                          isExpanded ? "rotate-180" : ""
-                        }`}
-                      />
-                    </button>
-
-                    {isExpanded && (
-                      <div className="mb-3 mr-2 space-y-1 border-r-2 border-amber-200 pr-4">
-                        {category.items.map((item) => (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            onClick={onClose}
-                            className="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-amber-700"
-                          >
-                            {item.title}
-                          </Link>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+              <ChevronLeft size={18} />
+            </Link>
           </div>
 
           {/* Quick links */}
