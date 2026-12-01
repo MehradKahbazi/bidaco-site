@@ -14,7 +14,11 @@ import {
   updateAdminAttributeValue,
 } from "../api/attributes.api";
 
-import type { AttributeType, AdminAttribute } from "../types/attribute.types";
+import type {
+  AttributeType,
+  AdminAttribute,
+  AttributeScope,
+} from "../types/attribute.types";
 import type { MockAdminAttribute } from "../types/attribute.mock.types";
 import type { MockAttributeType } from "../types/attribute.mock.types";
 
@@ -264,10 +268,10 @@ export default function AttributeForm({
   };
 
   /**
-   * Updates the attribute type without discarding persisted values.
+   * Updates the attribute type while enforcing scope compatibility.
    *
-   * Persisted values must be removed successfully through the backend
-   * before switching to a type that does not support selectable values.
+   * Persisted selectable values must not be discarded when changing
+   * to a type that does not support predefined values.
    *
    * @param type - Newly selected attribute type.
    * @returns Nothing.
@@ -275,6 +279,13 @@ export default function AttributeForm({
   const handleTypeChange = (type: MockAttributeType): void => {
     const supportsOptions =
       type === "select" || type === "multiselect" || type === "color";
+
+    if (values.scope === "VARIANT" && !supportsOptions) {
+      setNotice(
+        "ویژگی‌های تنوع محصول فقط می‌توانند از نوع انتخابی، چندانتخابی یا رنگ باشند.",
+      );
+      return;
+    }
 
     if (!supportsOptions && (originalAttribute?.values.length ?? 0) > 0) {
       setNotice(
@@ -286,10 +297,32 @@ export default function AttributeForm({
     setNotice("");
     updateField("type", type);
 
-    // Unsaved values can be discarded when switching to a non-selectable type.
     if (!supportsOptions) {
       updateField("values", []);
     }
+  };
+
+  /**
+   * Updates the attribute scope while enforcing type compatibility.
+   *
+   * @param scope - Newly selected attribute scope.
+   * @returns Nothing.
+   */
+  const handleScopeChange = (scope: AttributeScope): void => {
+    const supportsVariantScope =
+      values.type === "select" ||
+      values.type === "multiselect" ||
+      values.type === "color";
+
+    if (scope === "VARIANT" && !supportsVariantScope) {
+      setNotice(
+        "برای استفاده از ویژگی در تنوع محصول، ابتدا نوع آن را به انتخابی، چندانتخابی یا رنگ تغییر بده.",
+      );
+      return;
+    }
+
+    setNotice("");
+    updateField("scope", scope);
   };
 
   /**
@@ -499,7 +532,7 @@ export default function AttributeForm({
             onNameChange={(value) => updateField("name", value)}
             onSlugChange={(value) => updateField("slug", value)}
             onTypeChange={handleTypeChange}
-            onScopeChange={(value) => updateField("scope", value)}
+            onScopeChange={handleScopeChange}
           />
 
           {hasOptions && (
