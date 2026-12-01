@@ -55,9 +55,9 @@ export default function InventoryAdjustmentDialog({
 
   const title =
     mode === "in"
-      ? "ثبت ورود کالا"
+      ? "افزایش موجودی"
       : mode === "out"
-        ? "ثبت خروج کالا"
+        ? "کاهش موجودی"
         : "اصلاح موجودی";
 
   return (
@@ -135,8 +135,10 @@ export default function InventoryAdjustmentDialog({
           <input
             id="movement-quantity"
             type="number"
+            min={mode === "adjustment" ? undefined : 1}
             step="1"
             value={quantity}
+            disabled={pending}
             onChange={(event) => setQuantity(event.target.value)}
             placeholder={mode === "adjustment" ? "مثلاً 5 یا -3" : "تعداد کالا"}
             className={INVENTORY_INPUT_CLASS}
@@ -144,7 +146,7 @@ export default function InventoryAdjustmentDialog({
 
           <p className="mt-2 text-xs leading-6 text-gray-400">
             {mode === "in"
-              ? "مقدار مثبت به موجودی اضافه می‌شود."
+              ? "مقدار مثبت به موجودی کل اضافه می‌شود."
               : mode === "out"
                 ? "مقدار واردشده از موجودی قابل عرضه کم می‌شود."
                 : "عدد مثبت موجودی را افزایش و عدد منفی آن را کاهش می‌دهد."}
@@ -164,8 +166,9 @@ export default function InventoryAdjustmentDialog({
             rows={3}
             maxLength={255}
             value={reason}
+            disabled={pending}
             onChange={(event) => setReason(event.target.value)}
-            placeholder="دلیل ورود، خروج یا اصلاح موجودی..."
+            placeholder="دلیل افزایش، کاهش یا اصلاح موجودی..."
             className={`${INVENTORY_INPUT_CLASS} resize-y`}
           />
 
