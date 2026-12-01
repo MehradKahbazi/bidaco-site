@@ -116,7 +116,16 @@ export default function AttributeForm({
   );
 
   /** Effective ID for both existing and newly created attributes. */
-  const effectiveAttributeId = attributeId ?? createdAttributeId;
+  const initialAttributeId = initialAttribute?.id
+    ? Number(initialAttribute.id)
+    : null;
+
+  const effectiveAttributeId =
+    attributeId ??
+    (initialAttributeId !== null && Number.isFinite(initialAttributeId)
+      ? initialAttributeId
+      : null) ??
+    createdAttributeId;
 
   const [newValue, setNewValue] = useState("");
   const [notice, setNotice] = useState("");
