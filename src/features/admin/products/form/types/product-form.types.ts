@@ -144,6 +144,7 @@ export type ProductVariant = {
   isDefault: boolean;
   minOrderQuantity: number;
   orderQuantityStep: number;
+  maxOnlineOrderQuantity: number;
   sortOrder: number;
   stocks: VariantStock[];
   attributeValues?: ProductVariantAttributeValue[];
@@ -190,13 +191,10 @@ export type VariantFormValue = {
   isDefault: boolean;
   minOrderQuantity: string;
   orderQuantityStep: string;
+  maxOnlineOrderQuantity: string;
   sortOrder: string;
   stocks: Record<number, string>;
   originalStocks: Record<number, number>;
-
-  /**
-   * Selected attribute value IDs grouped by attribute ID.
-   */
   attributes: Record<number, number[]>;
 };
 

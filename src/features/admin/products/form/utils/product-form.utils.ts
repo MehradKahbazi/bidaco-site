@@ -45,6 +45,7 @@ export function emptyVariant(): VariantFormValue {
     stocks: {},
     originalStocks: {},
     attributes: {},
+    maxOnlineOrderQuantity: "",
   };
 }
 
@@ -97,6 +98,7 @@ export function mapVariant(variant: ProductVariant): VariantFormValue {
     stocks,
     originalStocks,
     attributes,
+    maxOnlineOrderQuantity: String(variant.maxOnlineOrderQuantity ?? ""),
   };
 }
 

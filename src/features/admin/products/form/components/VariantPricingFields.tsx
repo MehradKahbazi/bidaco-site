@@ -16,10 +16,10 @@ const inputClass =
 const labelClass = "mb-2 block text-sm font-medium text-gray-700";
 
 /**
- * Renders SKU, barcode and pricing fields for a product variant.
+ * Renders SKU, barcode, pricing and ordering fields for a product variant.
  *
  * @param props - Variant data and update handler.
- * @returns Variant pricing fields.
+ * @returns Variant pricing and ordering fields.
  */
 export default function VariantPricingFields({
   variant,
@@ -113,6 +113,31 @@ export default function VariantPricingFields({
           }
           className={inputClass}
         />
+      </div>
+
+      <div className="sm:col-span-2">
+        <label className={labelClass}>
+          حداکثر تعداد خرید آنلاین
+          <span className="mr-1 text-red-500">*</span>
+        </label>
+
+        <input
+          required
+          type="number"
+          min="1"
+          step="1"
+          value={variant.maxOnlineOrderQuantity}
+          onChange={(event) =>
+            updateVariant(index, "maxOnlineOrderQuantity", event.target.value)
+          }
+          placeholder="مثلاً ۲۰"
+          className={inputClass}
+        />
+
+        <p className="mt-2 text-xs leading-6 text-gray-500">
+          مشتری می‌تواند تا این تعداد از این متغیر را به‌صورت آنلاین سفارش دهد.
+          برای تعداد بیشتر، امکان ثبت درخواست خرید عمده ارائه می‌شود.
+        </p>
       </div>
     </div>
   );

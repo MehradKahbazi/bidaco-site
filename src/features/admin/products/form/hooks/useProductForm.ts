@@ -303,6 +303,7 @@ export function useProductForm(productId?: string): UseProductFormReturn {
           stocks: {},
           originalStocks: {},
           attributes: {},
+          maxOnlineOrderQuantity: "",
         },
       ],
     }));
@@ -595,6 +596,17 @@ export function useProductForm(productId?: string): UseProductFormReturn {
           if (!Number.isInteger(orderQuantityStep) || orderQuantityStep < 1) {
             throw new Error(
               `گام سفارش متغیر شماره ${variantNumber} باید حداقل ۱ باشد`,
+            );
+          }
+
+          const maxOnlineOrderQuantity = Number(variant.maxOnlineOrderQuantity);
+
+          if (
+            !Number.isInteger(maxOnlineOrderQuantity) ||
+            maxOnlineOrderQuantity < 1
+          ) {
+            throw new Error(
+              `سقف خرید آنلاین متغیر شماره ${variantNumber} باید حداقل ۱ باشد`,
             );
           }
 
