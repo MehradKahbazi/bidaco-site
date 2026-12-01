@@ -8,9 +8,9 @@ import type {
 } from "../types/product-form.types";
 
 /**
- * Extracts the payload from the standard backend response envelope.
+ * Extracts the payload from the standard API response envelope.
  *
- * @param response - Response returned by the BFF API.
+ * @param response - Response returned by the API.
  * @returns The response data.
  */
 export function unwrap<T>(response: ApiEnvelope<T> | T): T {
@@ -178,77 +178,105 @@ export function createEmptyValues(): FormValues {
 }
 
 /**
- * Converts selected variant attribute values into the backend DTO format.
+ * Converts editable variant attributes into backend assignments.
  *
- * The backend expects each selected value to be represented by its
- * AttributeValue identifier. Attribute IDs are used only for validation
- * and error reporting on the client.
- *
- * @param variant - Editable variant state.
- * @returns Attribute assignments compatible with the backend DTO.
- * @throws Error when an attribute or value identifier is invalid.
+ * @param variant - Editable variant.
+ * @returns Attribute assignments containing attributeValueId.
  */
 function buildVariantAttributes(
   variant: VariantFormValue,
 ): Array<{ attributeValueId: number }> {
-  const assignments: Array<{ attributeValueId: number }> = [];
-  const usedValueIds = new Set<number>();
+  return Object.values(variant.attributes ?? {})
+    .flat()
+    .map((attributeValueId) => ({
+      attributeValueId,
+    }));
+}
 
-  for (const [rawAttributeId, valueIds] of Object.entries(
-    variant.attributes ?? {},
-  )) {
-    const attributeId = Number(rawAttributeId);
+/**
+ * Converts editable warehouse quantities into validated stock entries.
+ *
+ * @param variant - Editable variant.
+ * @returns Warehouse identifiers and desired physical quantities.
+ * @throws Error when a warehouse identifier or quantity is invalid.
+ */
+function buildStockEntries(
+  variant: VariantFormValue,
+): Array<{ warehouseId: number; quantity: number }> {
+  return Object.entries(variant.stocks).map(([warehouseId, rawQuantity]) => {
+    const parsedWarehouseId = Number(warehouseId);
+    const normalizedQuantity = rawQuantity.trim();
+    const parsedQuantity = Number(normalizedQuantity);
 
-    if (!Number.isInteger(attributeId) || attributeId <= 0) {
-      throw new Error("شناسه یکی از ویژگی‌های متغیر معتبر نیست");
+    if (!Number.isInteger(parsedWarehouseId) || parsedWarehouseId <= 0) {
+      throw new Error("شناسه یکی از انبارها معتبر نیست");
     }
 
-    const uniqueValueIds = new Set(valueIds);
-
-    if (uniqueValueIds.size !== valueIds.length) {
+    if (
+      normalizedQuantity === "" ||
+      !Number.isInteger(parsedQuantity) ||
+      parsedQuantity < 0
+    ) {
       throw new Error(
-        `مقادیر ویژگی با شناسه ${attributeId} نباید تکراری باشند`,
+        `موجودی انبار با شناسه ${parsedWarehouseId} باید یک عدد صحیح و غیرمنفی باشد`,
       );
     }
 
-    for (const rawValueId of valueIds) {
-      const attributeValueId = Number(rawValueId);
+    return {
+      warehouseId: parsedWarehouseId,
+      quantity: parsedQuantity,
+    };
+  });
+}
 
-      if (!Number.isInteger(attributeValueId) || attributeValueId <= 0) {
-        throw new Error(
-          `یکی از مقادیر ویژگی با شناسه ${attributeId} معتبر نیست`,
-        );
-      }
-
-      if (usedValueIds.has(attributeValueId)) {
-        throw new Error("یک مقدار ویژگی نمی‌تواند دوبار برای متغیر ثبت شود");
-      }
-
-      usedValueIds.add(attributeValueId);
-
-      assignments.push({
-        attributeValueId,
-      });
-    }
+/**
+ * Converts desired stock quantities into backend-compatible updates.
+ *
+ * Product creation uses absolute initial quantities. Product editing uses
+ * quantity deltas for both existing variants and newly added variants.
+ *
+ * A newly added variant has no previous stock, so its original quantity
+ * is treated as zero.
+ *
+ * @param variant - Editable variant.
+ * @param stockEntries - Validated desired warehouse quantities.
+ * @param isEditing - Whether the parent product already exists.
+ * @returns Stock payload compatible with the relevant backend DTO.
+ */
+function buildVariantStocks(
+  variant: VariantFormValue,
+  stockEntries: Array<{ warehouseId: number; quantity: number }>,
+  isEditing: boolean,
+):
+  | Array<{ warehouseId: number; quantity: number }>
+  | Array<{ warehouseId: number; quantityDelta: number }> {
+  if (!isEditing) {
+    return stockEntries;
   }
 
-  return assignments;
+  return stockEntries
+    .map((stock) => ({
+      warehouseId: stock.warehouseId,
+      quantityDelta:
+        stock.quantity -
+        (variant.id ? (variant.originalStocks[stock.warehouseId] ?? 0) : 0),
+    }))
+    .filter((stock) => stock.quantityDelta !== 0);
 }
 
 /**
  * Builds the product payload expected by the backend create/update DTOs.
  *
  * Existing variant stock changes are converted into quantity deltas.
- * Variant attribute values are converted into the backend's
- * attributeValueId assignment format.
- * Product specifications are validated against their catalog attributes
- * before being included in the payload.
+ * Newly added variants during editing also use quantity deltas starting
+ * from zero. Product specifications are validated against their catalog
+ * attributes before being included in the payload.
  *
  * @param values - Current form values.
  * @param isEditing - Whether the product already exists.
  * @param productAttributes - Active product-level catalog attributes.
  * @returns A DTO-compatible product payload.
- * @throws Error when a variant attribute, stock or specification is invalid.
+ * @throws Error when a stock or specification value is invalid.
  */
 export function buildPayload(
   values: FormValues,
@@ -269,50 +297,20 @@ export function buildPayload(
       attributes: buildVariantAttributes(variant),
     };
 
-    const stockEntries = Object.entries(variant.stocks).map(
-      ([warehouseId, rawQuantity]) => {
-        const parsedWarehouseId = Number(warehouseId);
-        const normalizedQuantity = rawQuantity.trim();
-        const parsedQuantity = Number(normalizedQuantity);
+    const stockEntries = buildStockEntries(variant);
+    const stocks = buildVariantStocks(variant, stockEntries, isEditing);
 
-        if (!Number.isInteger(parsedWarehouseId) || parsedWarehouseId <= 0) {
-          throw new Error("شناسه یکی از انبارها معتبر نیست");
-        }
-
-        if (
-          normalizedQuantity === "" ||
-          !Number.isInteger(parsedQuantity) ||
-          parsedQuantity < 0
-        ) {
-          throw new Error(
-            `موجودی انبار با شناسه ${parsedWarehouseId} باید یک عدد صحیح و غیرمنفی باشد`,
-          );
-        }
-
-        return {
-          warehouseId: parsedWarehouseId,
-          quantity: parsedQuantity,
-        };
-      },
-    );
-
-    if (!isEditing || !variant.id) {
+    if (!isEditing) {
       return {
         ...common,
-        stocks: stockEntries,
+        stocks,
       };
     }
 
     return {
       ...common,
-      id: variant.id,
-      stocks: stockEntries
-        .map((stock) => ({
-          warehouseId: stock.warehouseId,
-          quantityDelta:
-            stock.quantity - (variant.originalStocks[stock.warehouseId] ?? 0),
-        }))
-        .filter((stock) => stock.quantityDelta !== 0),
+      ...(variant.id !== undefined ? { id: variant.id } : {}),
+      stocks,
     };
   });
 
