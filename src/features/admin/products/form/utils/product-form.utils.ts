@@ -208,17 +208,32 @@ export function buildPayload(
       sortOrder: Number(variant.sortOrder),
     };
 
-    const stockEntries = Object.entries(variant.stocks)
-      .map(([warehouseId, quantity]) => ({
-        warehouseId: Number(warehouseId),
-        quantity: Number(quantity),
-      }))
-      .filter(
-        (stock) =>
-          Number.isInteger(stock.quantity) &&
-          stock.quantity >= 0 &&
-          Number.isInteger(stock.warehouseId),
-      );
+    const stockEntries = Object.entries(variant.stocks).map(
+      ([warehouseId, rawQuantity]) => {
+        const parsedWarehouseId = Number(warehouseId);
+        const normalizedQuantity = rawQuantity.trim();
+        const parsedQuantity = Number(normalizedQuantity);
+
+        if (!Number.isInteger(parsedWarehouseId) || parsedWarehouseId <= 0) {
+          throw new Error("شناسه یکی از انبارها معتبر نیست");
+        }
+
+        if (
+          normalizedQuantity === "" ||
+          !Number.isInteger(parsedQuantity) ||
+          parsedQuantity < 0
+        ) {
+          throw new Error(
+            `موجودی انبار با شناسه ${parsedWarehouseId} باید یک عدد صحیح و غیرمنفی باشد`,
+          );
+        }
+
+        return {
+          warehouseId: parsedWarehouseId,
+          quantity: parsedQuantity,
+        };
+      },
+    );
 
     if (!isEditing || !variant.id) {
       return {
