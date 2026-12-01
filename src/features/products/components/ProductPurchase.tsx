@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
 
+import { useAddCartItem } from "@/features/cart/hooks/cart.queries";
 import type { StorefrontProductVariant } from "@/features/products/types/product-detail.types";
 
 /**
@@ -49,20 +50,10 @@ function getQuantityStep(variant?: StorefrontProductVariant): number {
 }
 
 /**
- * Returns the maximum quantity eligible for online payment.
- *
- * @param variant Selected product variant.
- * @returns Maximum online order quantity.
- */
-function getMaxOnlineQuantity(variant?: StorefrontProductVariant): number {
-  return Math.max(1, variant?.maxOnlineOrderQuantity ?? 1);
-}
-
-/**
  * Renders product variant selection, quantity controls and price summary.
  *
- * Quantities above the online purchase limit remain selectable because
- * customers can later choose to submit the entire cart as a bulk request.
+ * Adds the selected variant and quantity to the authenticated customer's
+ * shopping cart through the cart API.
  *
  * @param props Product price, availability and variant information.
  * @returns Interactive product purchase panel.
@@ -91,6 +82,8 @@ export default function ProductPurchase({
 
   const [feedback, setFeedback] = useState("");
 
+  const addCartItemMutation = useAddCartItem();
+
   /**
    * Finds the currently selected variant.
    */
@@ -109,12 +102,6 @@ export default function ProductPurchase({
 
   /** Total amount before adding the item to the cart. */
   const totalPrice = unitPrice * quantity;
-
-  /** Maximum quantity eligible for online payment. */
-  const maxOnlineQuantity = getMaxOnlineQuantity(selectedVariant);
-
-  /** Whether the selected quantity exceeds the online payment limit. */
-  const exceedsOnlineLimit = quantity > maxOnlineQuantity;
 
   /** Whether the selected option can currently be purchased. */
   const canPurchase =
@@ -136,10 +123,7 @@ export default function ProductPurchase({
   };
 
   /**
-   * Changes quantity while respecting minimum and step.
-   *
-   * The online limit is intentionally not used as the quantity maximum,
-   * because quantities above that limit may become bulk requests.
+   * Changes quantity while respecting minimum, step and upper limit.
    *
    * @param direction Quantity adjustment direction.
    */
@@ -157,18 +141,39 @@ export default function ProductPurchase({
   };
 
   /**
-   * Displays a temporary local confirmation.
+   * Adds the selected product variant and quantity to the customer's cart.
    *
-   * This does not send a cart request; real cart integration is intentionally
-   * deferred to the cart integration stage.
+   * The backend validates the minimum quantity and order step.
+   * Quantities above the online purchase limit are allowed because
+   * the customer will choose the purchase method in the cart flow.
    */
   const handleAddToCart = () => {
-    if (!canPurchase || !selectedVariant) {
+    if (!canPurchase || !selectedVariant || addCartItemMutation.isPending) {
       return;
     }
 
-    setFeedback(
-      `${selectedVariant.label}، تعداد ${formatPrice(quantity)} عدد، به‌صورت آزمایشی انتخاب شد.`,
+    const variantId = Number(selectedVariant.id);
+
+    if (!Number.isSafeInteger(variantId) || variantId <= 0) {
+      setFeedback("شناسه گزینه انتخاب‌شده معتبر نیست.");
+      return;
+    }
+
+    setFeedback("");
+
+    addCartItemMutation.mutate(
+      {
+        variantId,
+        quantity,
+      },
+      {
+        onSuccess: () => {
+          setFeedback("محصول با موفقیت به سبد خرید اضافه شد.");
+        },
+        onError: (error) => {
+          setFeedback(error.message || "افزودن محصول به سبد خرید ناموفق بود.");
+        },
+      },
     );
   };
 
@@ -267,22 +272,6 @@ export default function ProductPurchase({
           </p>
         )}
 
-        {selectedVariant && (
-          <div className="mt-4 rounded-xl border border-[#eae9e3] bg-[#f8f8f4] px-4 py-3">
-            <p className="text-xs leading-6 text-[#62675f]">
-              حداکثر تعداد خرید آنلاین این بسته:
-              <span className="mx-1 font-bold text-[#123f35]">
-                {formatPrice(maxOnlineQuantity)}
-              </span>
-              عدد
-            </p>
-
-            <p className="mt-1 text-xs leading-6 text-[#777970]">
-              برای تعداد بیشتر می‌توانید درخواست خرید عمده ثبت کنید.
-            </p>
-          </div>
-        )}
-
         <div className="mt-5 flex items-center justify-between gap-4">
           <span className="text-sm font-semibold text-[#303b32]">تعداد</span>
 
@@ -316,21 +305,6 @@ export default function ProductPurchase({
           </div>
         </div>
 
-        {exceedsOnlineLimit && (
-          <div
-            role="status"
-            className="mt-3 rounded-xl border border-[#ead8b8] bg-[#fff9ed] px-4 py-3"
-          >
-            <p className="text-xs font-semibold leading-6 text-[#8a5a16]">
-              تعداد انتخاب‌شده بیشتر از سقف خرید آنلاین است.
-            </p>
-            <p className="mt-1 text-xs leading-6 text-[#8a5a16]">
-              در سبد خرید می‌توانید بین خرید آنلاین تا سقف مجاز یا ثبت کل سبد
-              به‌صورت درخواست عمده انتخاب کنید.
-            </p>
-          </div>
-        )}
-
         <div className="mt-5 flex items-center justify-between rounded-xl bg-[#f6f7f2] px-4 py-3">
           <span className="text-sm text-[#62675f]">مبلغ کل</span>
           <span className="text-lg font-bold text-[#123f35]">
@@ -341,18 +315,27 @@ export default function ProductPurchase({
 
         <button
           type="button"
-          disabled={!canPurchase}
+          disabled={!canPurchase || addCartItemMutation.isPending}
           onClick={handleAddToCart}
           className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5949] disabled:cursor-not-allowed disabled:bg-[#a7b4a9]"
         >
           <ShoppingCart size={18} />
-          {canPurchase ? "افزودن به سبد خرید" : "در حال حاضر ناموجود"}
+          {addCartItemMutation.isPending
+            ? "در حال افزودن..."
+            : canPurchase
+              ? "افزودن به سبد خرید"
+              : "در حال حاضر ناموجود"}
         </button>
 
         {feedback && (
           <p
             role="status"
-            className="mt-3 rounded-xl bg-[#edf4e9] px-3 py-3 text-xs leading-6 text-[#123f35]"
+            aria-live="polite"
+            className={`mt-3 rounded-xl px-3 py-3 text-xs leading-6 ${
+              addCartItemMutation.isError
+                ? "bg-[#fff0e8] text-[#a34b26]"
+                : "bg-[#edf4e9] text-[#123f35]"
+            }`}
           >
             {feedback}
           </p>
@@ -370,12 +353,14 @@ export default function ProductPurchase({
 
           <button
             type="button"
-            disabled={!canPurchase}
+            disabled={!canPurchase || addCartItemMutation.isPending}
             onClick={handleAddToCart}
             className="flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 text-sm font-semibold text-white transition hover:bg-[#1b5949] disabled:cursor-not-allowed disabled:bg-[#a7b4a9]"
           >
             <ShoppingCart size={17} />
-            افزودن به سبد
+            {addCartItemMutation.isPending
+              ? "در حال افزودن..."
+              : "افزودن به سبد"}
           </button>
         </div>
       </div>
