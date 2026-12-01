@@ -180,22 +180,47 @@ export function createEmptyValues(): FormValues {
 /**
  * Builds the product payload expected by the backend create/update DTOs.
  *
- * Existing variant stock changes are converted into quantity deltas.
- * Product specifications are validated against their catalog attributes
- * before being included in the payload.
+ * Converts editable product data into API-compatible values, including:
+ * - Product information and category assignments.
+ * - Variant attributes, pricing and ordering constraints.
+ * - Initial stock quantities or stock quantity deltas.
+ * - Product-level specifications.
+ * - Product media assignments.
  *
- * @param values - Current form values.
+ * Existing variant stock changes are converted into quantity deltas.
+ * Product specifications are validated against active catalog attributes.
+ *
+ * @param values - Current product form values.
  * @param isEditing - Whether the product already exists.
  * @param productAttributes - Active product-level catalog attributes.
  * @returns A DTO-compatible product payload.
- * @throws Error when a specification contains an invalid value.
+ * @throws Error when stock quantities or specifications are invalid.
  */
 export function buildPayload(
   values: FormValues,
   isEditing: boolean,
   productAttributes: ProductAttribute[],
 ) {
+  /**
+   * Converts editable variants into backend-compatible payload objects.
+   */
   const variants = values.variants.map((variant) => {
+    /**
+     * Converts selected attribute value IDs into the structure
+     * expected by CreateVariantAttributeDto.
+     *
+     * Each selected value is submitted separately because the backend
+     * identifies variant attributes through attributeValueId.
+     */
+    const attributes = Object.values(variant.attributes)
+      .flat()
+      .map((attributeValueId) => ({
+        attributeValueId,
+      }));
+
+    /**
+     * Normalizes common variant fields.
+     */
     const common = {
       sku: variant.sku.trim(),
       barcode: variant.barcode.trim() || null,
@@ -206,8 +231,12 @@ export function buildPayload(
       minOrderQuantity: Number(variant.minOrderQuantity),
       orderQuantityStep: Number(variant.orderQuantityStep),
       sortOrder: Number(variant.sortOrder),
+      attributes,
     };
 
+    /**
+     * Converts editable warehouse quantities into numeric stock entries.
+     */
     const stockEntries = Object.entries(variant.stocks).map(
       ([warehouseId, rawQuantity]) => {
         const parsedWarehouseId = Number(warehouseId);
@@ -235,6 +264,9 @@ export function buildPayload(
       },
     );
 
+    /**
+     * Returns the complete initial stock quantities for new variants.
+     */
     if (!isEditing || !variant.id) {
       return {
         ...common,
@@ -242,6 +274,10 @@ export function buildPayload(
       };
     }
 
+    /**
+     * Converts edited stock quantities into differences from original values.
+     * Unchanged warehouse quantities are excluded from the update payload.
+     */
     return {
       ...common,
       id: variant.id,
@@ -255,10 +291,17 @@ export function buildPayload(
     };
   });
 
+  /**
+   * Normalizes the primary category identifier.
+   */
   const primaryCategoryId = values.primaryCategoryId
     ? Number(values.primaryCategoryId)
     : null;
 
+  /**
+   * Combines selected categories with the primary category.
+   * Invalid identifiers and duplicate values are excluded.
+   */
   const categoryIds = Array.from(
     new Set(
       [
@@ -278,7 +321,7 @@ export function buildPayload(
   );
 
   /**
-   * Prevents duplicate specifications for the same attribute.
+   * Tracks attribute identifiers to prevent duplicate specifications.
    */
   const usedAttributeIds = new Set<number>();
 
@@ -299,7 +342,9 @@ export function buildPayload(
     const textValue = specification.value.trim();
     const numericInput = specification.numericValue.trim();
 
-    // Ignore completely empty specification rows.
+    /**
+     * Skips specification rows that do not contain any entered value.
+     */
     if (
       !attributeValueId &&
       attributeValueIds.length === 0 &&
@@ -319,6 +364,9 @@ export function buildPayload(
 
     usedAttributeIds.add(attribute.id);
 
+    /**
+     * Validates and converts text-based specifications.
+     */
     switch (attribute.type) {
       case "TEXT": {
         if (!textValue) {
@@ -339,6 +387,9 @@ export function buildPayload(
         ];
       }
 
+      /**
+       * Validates and converts numeric specifications.
+       */
       case "NUMBER": {
         if (!numericInput) {
           throw new Error(`مقدار عددی ویژگی «${attribute.name}» را وارد کن`);
@@ -368,6 +419,9 @@ export function buildPayload(
         ];
       }
 
+      /**
+       * Validates and converts single-selection specifications.
+       */
       case "SELECT":
       case "COLOR": {
         const selectedValueId = Number(attributeValueId);
@@ -390,6 +444,9 @@ export function buildPayload(
         ];
       }
 
+      /**
+       * Validates and converts multiple-selection specifications.
+       */
       case "MULTI_SELECT": {
         const selectedValueIds = Array.from(
           new Set(attributeValueIds.map(Number)),
@@ -416,6 +473,9 @@ export function buildPayload(
         ];
       }
 
+      /**
+       * Validates and converts boolean specifications.
+       */
       case "BOOLEAN": {
         if (textValue !== "true" && textValue !== "false") {
           throw new Error(
@@ -438,6 +498,9 @@ export function buildPayload(
     }
   });
 
+  /**
+   * Returns the final payload expected by the product API.
+   */
   return {
     name: values.name.trim(),
     slug: values.slug.trim() || undefined,

@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, X } from "lucide-react";
+import { LoaderCircle } from "lucide-react";
 
 import ProductFormHeader from "./components/ProductFormHeader";
 import ProductGeneralInfo from "./components/ProductGeneralInfo";
@@ -14,6 +14,7 @@ import ProductVariantsSection from "./components/ProductVariantsSection";
 import { useProductForm } from "./hooks/useProductForm";
 
 import type { ProductFormProps } from "./types/product-form.types";
+import ProductFormFeedback from "./components/ProductFormFeedback";
 
 /**
  * Renders the connected product create/edit form.
@@ -69,31 +70,11 @@ export default function ProductForm({ productId }: ProductFormProps) {
         uploading={uploading}
       />
 
-      {error && (
-        <div
-          role="alert"
-          className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-7 text-red-700"
-        >
-          <span>{error}</span>
-
-          <button
-            type="button"
-            onClick={() => setError("")}
-            aria-label="بستن پیام"
-          >
-            <X size={18} />
-          </button>
-        </div>
-      )}
-
-      {success && (
-        <div
-          role="status"
-          className="rounded-xl border border-[#dce8d6] bg-[#edf4e9] p-4 text-sm text-[#315b3d]"
-        >
-          {success}
-        </div>
-      )}
+      <ProductFormFeedback
+        error={error}
+        success={success}
+        onDismissError={() => setError("")}
+      />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
