@@ -208,6 +208,9 @@ export function useProductForm(productId?: string): UseProductFormReturn {
   /**
    * Updates one property of a variant.
    *
+   * When the default variant is deactivated, the first remaining active
+   * variant becomes the default.
+   *
    * @param index - Variant index.
    * @param field - Variant property.
    * @param value - New property value.
@@ -218,12 +221,36 @@ export function useProductForm(productId?: string): UseProductFormReturn {
       field: K,
       value: VariantFormValue[K],
     ) => {
-      setValues((current) => ({
-        ...current,
-        variants: current.variants.map((variant, variantIndex) =>
+      setValues((current) => {
+        const variants = current.variants.map((variant, variantIndex) =>
           variantIndex === index ? { ...variant, [field]: value } : variant,
-        ),
-      }));
+        );
+
+        const activeDefaultExists = variants.some(
+          (variant) => variant.active && variant.isDefault,
+        );
+
+        if (!activeDefaultExists) {
+          const fallbackIndex = variants.findIndex((variant) => variant.active);
+
+          return {
+            ...current,
+            variants: variants.map((variant, variantIndex) => ({
+              ...variant,
+              isDefault: variantIndex === fallbackIndex,
+            })),
+          };
+        }
+
+        // An inactive variant must never remain the default.
+        return {
+          ...current,
+          variants: variants.map((variant) => ({
+            ...variant,
+            isDefault: variant.active && variant.isDefault,
+          })),
+        };
+      });
     },
     [],
   );
@@ -282,7 +309,8 @@ export function useProductForm(productId?: string): UseProductFormReturn {
   }, []);
 
   /**
-   * Removes a variant and ensures that a remaining variant is default.
+   * Removes a variant and ensures that a remaining active variant
+   * is selected as the default when necessary.
    *
    * @param index - Variant index to remove.
    */
@@ -292,33 +320,53 @@ export function useProductForm(productId?: string): UseProductFormReturn {
         (_, variantIndex) => variantIndex !== index,
       );
 
-      if (variants.length > 0 && !variants.some((item) => item.isDefault)) {
-        variants[0] = {
-          ...variants[0],
-          isDefault: true,
+      const activeDefaultExists = variants.some(
+        (variant) => variant.active && variant.isDefault,
+      );
+
+      if (!activeDefaultExists) {
+        const fallbackIndex = variants.findIndex((variant) => variant.active);
+
+        return {
+          ...current,
+          variants: variants.map((variant, variantIndex) => ({
+            ...variant,
+            isDefault: variantIndex === fallbackIndex,
+          })),
         };
       }
 
       return {
         ...current,
-        variants,
+        variants: variants.map((variant) => ({
+          ...variant,
+          isDefault: variant.active && variant.isDefault,
+        })),
       };
     });
   }, []);
 
   /**
-   * Sets one variant as the product's default variant.
+   * Sets an active variant as the product's default variant.
+   *
+   * Inactive variants cannot be selected as the default.
    *
    * @param index - Selected variant index.
    */
   const setDefaultVariant = useCallback((index: number) => {
-    setValues((current) => ({
-      ...current,
-      variants: current.variants.map((variant, variantIndex) => ({
-        ...variant,
-        isDefault: variantIndex === index,
-      })),
-    }));
+    setValues((current) => {
+      if (!current.variants[index]?.active) {
+        return current;
+      }
+
+      return {
+        ...current,
+        variants: current.variants.map((variant, variantIndex) => ({
+          ...variant,
+          isDefault: variantIndex === index,
+        })),
+      };
+    });
   }, []);
 
   /**
@@ -442,8 +490,21 @@ export function useProductForm(productId?: string): UseProductFormReturn {
         return;
       }
 
-      if (!values.variants.some((variant) => variant.isDefault)) {
-        setError("یکی از متغیرها را به‌عنوان متغیر پیش‌فرض انتخاب کن");
+      const activeVariants = values.variants.filter(
+        (variant) => variant.active,
+      );
+
+      if (activeVariants.length === 0) {
+        setError("حداقل یک متغیر باید فعال باشد");
+        return;
+      }
+
+      const defaultVariants = values.variants.filter(
+        (variant) => variant.isDefault,
+      );
+
+      if (defaultVariants.length !== 1 || !defaultVariants[0].active) {
+        setError("یک متغیر فعال را به‌عنوان پیش‌فرض انتخاب کن");
         return;
       }
 
