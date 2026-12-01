@@ -19,10 +19,16 @@ import type {
 const PAGE_SIZE = 20;
 
 /**
+ * Supported tri-state filter values.
+ */
+type TriStateFilter = "all" | "true" | "false";
+
+/**
  * Manages product listing data and administrative actions.
  *
  * This hook owns the listing state, backend requests, search and status
- * filters, pagination, deletion flow, and notification messages.
+ * filters, featured and active-variant filters, pagination, deletion flow,
+ * and notification messages.
  *
  * UI components should consume the returned state and handlers without
  * implementing product-management business logic themselves.
@@ -33,7 +39,12 @@ export default function useAdminProducts() {
   const [products, setProducts] = useState<AdminProduct[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+
   const [status, setStatus] = useState<"all" | AdminProductStatus>("all");
+  const [featured, setFeatured] = useState<TriStateFilter>("all");
+  const [hasActiveVariant, setHasActiveVariant] =
+    useState<TriStateFilter>("all");
+
   const [page, setPage] = useState(1);
 
   const [pagination, setPagination] = useState({
@@ -55,8 +66,6 @@ export default function useAdminProducts() {
   /**
    * Loads one page of products using the backend search and status filters.
    *
-   * The callback is recreated only when its query dependencies change.
-   *
    * @returns Nothing.
    */
   const loadProducts = useCallback(async () => {
@@ -74,6 +83,14 @@ export default function useAdminProducts() {
 
     if (status !== "all") {
       query.set("status", status);
+    }
+
+    if (featured !== "all") {
+      query.set("featured", featured);
+    }
+
+    if (hasActiveVariant !== "all") {
+      query.set("hasActiveVariant", hasActiveVariant);
     }
 
     try {
@@ -95,7 +112,7 @@ export default function useAdminProducts() {
     } finally {
       setIsLoading(false);
     }
-  }, [page, search, status]);
+  }, [page, search, status, featured, hasActiveVariant]);
 
   /**
    * Refreshes the listing whenever its query dependencies change.
@@ -140,12 +157,35 @@ export default function useAdminProducts() {
   }, []);
 
   /**
+   * Changes the featured-product filter and resets pagination.
+   *
+   * @param value - Whether to include all, featured, or non-featured products.
+   */
+  const changeFeatured = useCallback((value: string) => {
+    setPage(1);
+    setFeatured(value as TriStateFilter);
+  }, []);
+
+  /**
+   * Changes the active-variant filter and resets pagination.
+   *
+   * @param value - Whether to include all products, products with active
+   * variants, or products without active variants.
+   */
+  const changeHasActiveVariant = useCallback((value: string) => {
+    setPage(1);
+    setHasActiveVariant(value as TriStateFilter);
+  }, []);
+
+  /**
    * Clears all active listing filters.
    */
   const resetFilters = useCallback(() => {
     setSearchInput("");
     setSearch("");
     setStatus("all");
+    setFeatured("all");
+    setHasActiveVariant("all");
     setPage(1);
   }, []);
 
@@ -244,11 +284,19 @@ export default function useAdminProducts() {
       .length,
   };
 
+  const hasFilters =
+    Boolean(search) ||
+    status !== "all" ||
+    featured !== "all" ||
+    hasActiveVariant !== "all";
+
   return {
     products,
     searchInput,
     search,
     status,
+    featured,
+    hasActiveVariant,
     page,
     pagination,
     isLoading,
@@ -258,13 +306,15 @@ export default function useAdminProducts() {
     notice,
     statistics,
 
-    hasFilters: Boolean(search) || status !== "all",
+    hasFilters,
     canGoPrevious: page > 1,
     canGoNext: pagination.totalPages > page,
 
     updateSearchInput,
     submitSearch,
     changeStatus,
+    changeFeatured,
+    changeHasActiveVariant,
     resetFilters,
     loadProducts,
     requestDelete,

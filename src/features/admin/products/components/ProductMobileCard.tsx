@@ -5,6 +5,7 @@ import {
   getPrimaryProductVariant,
   getProductAvailableStock,
   getProductCategoryName,
+  getProductImagePath,
 } from "../types/product.types";
 
 import ProductThumbnail from "./ProductThumbnail";
@@ -15,7 +16,7 @@ import ProductActions from "./ProductActions";
 /**
  * Renders a product card for narrow screens.
  *
- * Product information, inventory, category, and pricing are derived
+ * Product information, inventory, category, pricing, and image are derived
  * from the product model and its primary variant.
  *
  * @param props - Product and deletion callback.
@@ -30,11 +31,12 @@ export default function ProductMobileCard({
 }) {
   const variant = getPrimaryProductVariant(product);
   const stock = getProductAvailableStock(product);
+  const imagePath = getProductImagePath(product);
 
   return (
     <article className="p-4">
       <div className="flex min-w-0 gap-3">
-        <ProductThumbnail />
+        <ProductThumbnail path={imagePath} alt={product.name} />
 
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-sm font-bold leading-6 text-[#123f35]">

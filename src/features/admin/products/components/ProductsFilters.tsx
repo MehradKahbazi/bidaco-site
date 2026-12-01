@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Filter, Search } from "lucide-react";
 
 import ProductFilterSelect from "./ProductFilterSelect";
@@ -10,11 +9,15 @@ import type { AdminProductStatus } from "../types/product.types";
 interface ProductsFiltersProps {
   searchInput: string;
   status: "all" | AdminProductStatus;
+  featured: "all" | "true" | "false";
+  hasActiveVariant: "all" | "true" | "false";
   total: number;
   hasFilters: boolean;
   onSearchInputChange: (value: string) => void;
   onSearch: () => void;
   onStatusChange: (value: string) => void;
+  onFeaturedChange: (value: string) => void;
+  onHasActiveVariantChange: (value: string) => void;
   onReset: () => void;
 }
 
@@ -23,17 +26,21 @@ interface ProductsFiltersProps {
  *
  * Search input submission and filter changes are delegated to the parent.
  *
- * @param props - Search, status, and filter state handlers.
+ * @param props - Search, status, featured, and variant filter state.
  * @returns Product filters section.
  */
 export default function ProductsFilters({
   searchInput,
   status,
+  featured,
+  hasActiveVariant,
   total,
   hasFilters,
   onSearchInputChange,
   onSearch,
   onStatusChange,
+  onFeaturedChange,
+  onHasActiveVariantChange,
   onReset,
 }: ProductsFiltersProps) {
   return (
@@ -46,13 +53,13 @@ export default function ProductsFilters({
         </h2>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <form
           onSubmit={(event) => {
             event.preventDefault();
             onSearch();
           }}
-          className="flex min-w-0 gap-2 sm:col-span-1"
+          className="flex min-w-0 gap-2 sm:col-span-2"
         >
           <div className="relative min-w-0 flex-1">
             <Search
@@ -63,7 +70,7 @@ export default function ProductsFilters({
             <input
               value={searchInput}
               onChange={(event) => onSearchInputChange(event.target.value)}
-              placeholder="نام محصول، شناسه یا SKU..."
+              placeholder="نام، شناسه، Slug یا SKU..."
               className="h-11 w-full rounded-xl border border-[#eae9e3] bg-white pr-10 pl-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#78936e]"
             />
           </div>
@@ -84,6 +91,26 @@ export default function ProductsFilters({
             { label: "فعال", value: "ACTIVE" },
             { label: "پیش‌نویس", value: "DRAFT" },
             { label: "غیرفعال", value: "INACTIVE" },
+          ]}
+        />
+
+        <ProductFilterSelect
+          value={featured}
+          onChange={onFeaturedChange}
+          options={[
+            { label: "همه محصولات", value: "all" },
+            { label: "محصولات ویژه", value: "true" },
+            { label: "غیر ویژه", value: "false" },
+          ]}
+        />
+
+        <ProductFilterSelect
+          value={hasActiveVariant}
+          onChange={onHasActiveVariantChange}
+          options={[
+            { label: "همه متغیرها", value: "all" },
+            { label: "دارای متغیر فعال", value: "true" },
+            { label: "بدون متغیر فعال", value: "false" },
           ]}
         />
       </div>

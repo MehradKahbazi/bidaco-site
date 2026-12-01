@@ -3,6 +3,7 @@ import {
   getPrimaryProductVariant,
   getProductAvailableStock,
   getProductCategoryName,
+  getProductImagePath,
 } from "../types/product.types";
 import type { AdminProduct } from "../types/product.types";
 
@@ -47,12 +48,14 @@ export default function ProductsDesktopTable({
           {products.map((product) => {
             const variant = getPrimaryProductVariant(product);
             const stock = getProductAvailableStock(product);
+            const imagePath = getProductImagePath(product);
 
             return (
               <tr key={product.id} className="transition hover:bg-[#fafaf7]">
                 <td className="px-5 py-4">
                   <div className="flex min-w-[220px] items-center gap-3">
-                    <ProductThumbnail />
+                    <ProductThumbnail path={imagePath} alt={product.name} />
+
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-[#123f35]">
                         {product.name}

@@ -23,6 +23,8 @@ export default function ProductsTable() {
     products,
     searchInput,
     status,
+    featured,
+    hasActiveVariant,
     page,
     pagination,
     isLoading,
@@ -35,6 +37,8 @@ export default function ProductsTable() {
     updateSearchInput,
     submitSearch,
     changeStatus,
+    changeFeatured,
+    changeHasActiveVariant,
     resetFilters,
     loadProducts,
     requestDelete,
@@ -67,11 +71,15 @@ export default function ProductsTable() {
       <ProductsFilters
         searchInput={searchInput}
         status={status}
+        featured={featured}
+        hasActiveVariant={hasActiveVariant}
         total={pagination.total}
         hasFilters={hasFilters}
         onSearchInputChange={updateSearchInput}
         onSearch={submitSearch}
         onStatusChange={changeStatus}
+        onFeaturedChange={changeFeatured}
+        onHasActiveVariantChange={changeHasActiveVariant}
         onReset={resetFilters}
       />
 
