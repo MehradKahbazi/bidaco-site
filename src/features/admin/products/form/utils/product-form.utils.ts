@@ -178,49 +178,84 @@ export function createEmptyValues(): FormValues {
 }
 
 /**
+ * Converts selected variant attribute values into the backend DTO format.
+ *
+ * The backend expects each selected value to be represented by its
+ * AttributeValue identifier. Attribute IDs are used only for validation
+ * and error reporting on the client.
+ *
+ * @param variant - Editable variant state.
+ * @returns Attribute assignments compatible with the backend DTO.
+ * @throws Error when an attribute or value identifier is invalid.
+ */
+function buildVariantAttributes(
+  variant: VariantFormValue,
+): Array<{ attributeValueId: number }> {
+  const assignments: Array<{ attributeValueId: number }> = [];
+  const usedValueIds = new Set<number>();
+
+  for (const [rawAttributeId, valueIds] of Object.entries(
+    variant.attributes ?? {},
+  )) {
+    const attributeId = Number(rawAttributeId);
+
+    if (!Number.isInteger(attributeId) || attributeId <= 0) {
+      throw new Error("شناسه یکی از ویژگی‌های متغیر معتبر نیست");
+    }
+
+    const uniqueValueIds = new Set(valueIds);
+
+    if (uniqueValueIds.size !== valueIds.length) {
+      throw new Error(
+        `مقادیر ویژگی با شناسه ${attributeId} نباید تکراری باشند`,
+      );
+    }
+
+    for (const rawValueId of valueIds) {
+      const attributeValueId = Number(rawValueId);
+
+      if (!Number.isInteger(attributeValueId) || attributeValueId <= 0) {
+        throw new Error(
+          `یکی از مقادیر ویژگی با شناسه ${attributeId} معتبر نیست`,
+        );
+      }
+
+      if (usedValueIds.has(attributeValueId)) {
+        throw new Error("یک مقدار ویژگی نمی‌تواند دوبار برای متغیر ثبت شود");
+      }
+
+      usedValueIds.add(attributeValueId);
+
+      assignments.push({
+        attributeValueId,
+      });
+    }
+  }
+
+  return assignments;
+}
+
+/**
  * Builds the product payload expected by the backend create/update DTOs.
  *
- * Converts editable product data into API-compatible values, including:
- * - Product information and category assignments.
- * - Variant attributes, pricing and ordering constraints.
- * - Initial stock quantities or stock quantity deltas.
- * - Product-level specifications.
- * - Product media assignments.
- *
  * Existing variant stock changes are converted into quantity deltas.
- * Product specifications are validated against active catalog attributes.
+ * Variant attribute values are converted into the backend's
+ * attributeValueId assignment format.
+ * Product specifications are validated against their catalog attributes
+ * before being included in the payload.
  *
- * @param values - Current product form values.
+ * @param values - Current form values.
  * @param isEditing - Whether the product already exists.
  * @param productAttributes - Active product-level catalog attributes.
  * @returns A DTO-compatible product payload.
- * @throws Error when stock quantities or specifications are invalid.
+ * @throws Error when a variant attribute, stock or specification is invalid.
  */
 export function buildPayload(
   values: FormValues,
   isEditing: boolean,
   productAttributes: ProductAttribute[],
 ) {
-  /**
-   * Converts editable variants into backend-compatible payload objects.
-   */
   const variants = values.variants.map((variant) => {
-    /**
-     * Converts selected attribute value IDs into the structure
-     * expected by CreateVariantAttributeDto.
-     *
-     * Each selected value is submitted separately because the backend
-     * identifies variant attributes through attributeValueId.
-     */
-    const attributes = Object.values(variant.attributes)
-      .flat()
-      .map((attributeValueId) => ({
-        attributeValueId,
-      }));
-
-    /**
-     * Normalizes common variant fields.
-     */
     const common = {
       sku: variant.sku.trim(),
       barcode: variant.barcode.trim() || null,
@@ -231,12 +266,9 @@ export function buildPayload(
       minOrderQuantity: Number(variant.minOrderQuantity),
       orderQuantityStep: Number(variant.orderQuantityStep),
       sortOrder: Number(variant.sortOrder),
-      attributes,
+      attributes: buildVariantAttributes(variant),
     };
 
-    /**
-     * Converts editable warehouse quantities into numeric stock entries.
-     */
     const stockEntries = Object.entries(variant.stocks).map(
       ([warehouseId, rawQuantity]) => {
         const parsedWarehouseId = Number(warehouseId);
@@ -264,9 +296,6 @@ export function buildPayload(
       },
     );
 
-    /**
-     * Returns the complete initial stock quantities for new variants.
-     */
     if (!isEditing || !variant.id) {
       return {
         ...common,
@@ -274,10 +303,6 @@ export function buildPayload(
       };
     }
 
-    /**
-     * Converts edited stock quantities into differences from original values.
-     * Unchanged warehouse quantities are excluded from the update payload.
-     */
     return {
       ...common,
       id: variant.id,
@@ -291,17 +316,10 @@ export function buildPayload(
     };
   });
 
-  /**
-   * Normalizes the primary category identifier.
-   */
   const primaryCategoryId = values.primaryCategoryId
     ? Number(values.primaryCategoryId)
     : null;
 
-  /**
-   * Combines selected categories with the primary category.
-   * Invalid identifiers and duplicate values are excluded.
-   */
   const categoryIds = Array.from(
     new Set(
       [
@@ -321,7 +339,7 @@ export function buildPayload(
   );
 
   /**
-   * Tracks attribute identifiers to prevent duplicate specifications.
+   * Prevents duplicate specifications for the same attribute.
    */
   const usedAttributeIds = new Set<number>();
 
@@ -364,9 +382,6 @@ export function buildPayload(
 
     usedAttributeIds.add(attribute.id);
 
-    /**
-     * Validates and converts text-based specifications.
-     */
     switch (attribute.type) {
       case "TEXT": {
         if (!textValue) {
@@ -387,9 +402,6 @@ export function buildPayload(
         ];
       }
 
-      /**
-       * Validates and converts numeric specifications.
-       */
       case "NUMBER": {
         if (!numericInput) {
           throw new Error(`مقدار عددی ویژگی «${attribute.name}» را وارد کن`);
@@ -419,9 +431,6 @@ export function buildPayload(
         ];
       }
 
-      /**
-       * Validates and converts single-selection specifications.
-       */
       case "SELECT":
       case "COLOR": {
         const selectedValueId = Number(attributeValueId);
@@ -444,9 +453,6 @@ export function buildPayload(
         ];
       }
 
-      /**
-       * Validates and converts multiple-selection specifications.
-       */
       case "MULTI_SELECT": {
         const selectedValueIds = Array.from(
           new Set(attributeValueIds.map(Number)),
@@ -473,9 +479,6 @@ export function buildPayload(
         ];
       }
 
-      /**
-       * Validates and converts boolean specifications.
-       */
       case "BOOLEAN": {
         if (textValue !== "true" && textValue !== "false") {
           throw new Error(
@@ -498,9 +501,6 @@ export function buildPayload(
     }
   });
 
-  /**
-   * Returns the final payload expected by the product API.
-   */
   return {
     name: values.name.trim(),
     slug: values.slug.trim() || undefined,
