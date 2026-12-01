@@ -74,7 +74,6 @@ function mapAttributeToFormValues(
     scope: attribute.scope,
     values: attribute.values.map((item) => item.value),
     isFilterable: attribute.filterable,
-    isRequired: false,
     status: attribute.active ? "active" : "inactive",
   };
 }
@@ -93,7 +92,6 @@ export default function AttributeForm({
   initialAttribute,
 }: AttributeFormProps) {
   const router = useRouter();
-  const isEditing = Boolean(attributeId || initialAttribute);
 
   const [values, setValues] = useState<AttributeFormValues>({
     name: initialAttribute?.name ?? "",
@@ -102,17 +100,28 @@ export default function AttributeForm({
     scope: "PRODUCT",
     values: initialAttribute?.values ?? [],
     isFilterable: initialAttribute?.isFilterable ?? false,
-    isRequired: initialAttribute?.isRequired ?? false,
     status: initialAttribute?.status ?? "active",
   });
 
   const [originalAttribute, setOriginalAttribute] =
     useState<AdminAttribute | null>(null);
+
+  /** ID of an attribute created during the current form session. */
+  const [createdAttributeId, setCreatedAttributeId] = useState<number | null>(
+    null,
+  );
+
+  /** Effective ID for both existing and newly created attributes. */
+  const effectiveAttributeId = attributeId ?? createdAttributeId;
+
   const [newValue, setNewValue] = useState("");
   const [notice, setNotice] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(Boolean(attributeId));
 
+  const isEditing = Boolean(
+    attributeId || initialAttribute || createdAttributeId,
+  );
   /**
    * Loads the selected attribute and initializes the form.
    */
@@ -219,23 +228,27 @@ export default function AttributeForm({
     valueId: number,
     nextValue: string,
   ): Promise<void> => {
-    if (!attributeId) {
+    if (!effectiveAttributeId) {
       throw new Error("شناسه ویژگی معتبر نیست.");
     }
 
-    const updatedValue = await updateAdminAttributeValue(attributeId, valueId, {
-      value: nextValue,
-    });
+    const updatedValue = await updateAdminAttributeValue(
+      effectiveAttributeId,
+      valueId,
+      {
+        value: nextValue,
+      },
+    );
+
+    const previousValue = originalAttribute?.values.find(
+      (item) => item.id === valueId,
+    )?.value;
 
     setValues((current) => ({
       ...current,
-      values: current.values.map((value) => {
-        const previousValue = originalAttribute?.values.find(
-          (item) => item.id === valueId,
-        )?.value;
-
-        return value === previousValue ? updatedValue.value : value;
-      }),
+      values: current.values.map((value) =>
+        value === previousValue ? updatedValue.value : value,
+      ),
     }));
 
     setOriginalAttribute((current) => {
@@ -251,15 +264,30 @@ export default function AttributeForm({
   };
 
   /**
-   * Updates the attribute type and clears options for unsupported types.
+   * Updates the attribute type without discarding persisted values.
+   *
+   * Persisted values must be removed successfully through the backend
+   * before switching to a type that does not support selectable values.
    *
    * @param type - Newly selected attribute type.
    * @returns Nothing.
    */
   const handleTypeChange = (type: MockAttributeType): void => {
+    const supportsOptions =
+      type === "select" || type === "multiselect" || type === "color";
+
+    if (!supportsOptions && (originalAttribute?.values.length ?? 0) > 0) {
+      setNotice(
+        "ابتدا مقادیر ذخیره‌شده این ویژگی را حذف کن. اگر مقداری در محصول یا تنوع استفاده شده باشد، امکان حذف آن وجود ندارد.",
+      );
+      return;
+    }
+
+    setNotice("");
     updateField("type", type);
 
-    if (type !== "select" && type !== "multiselect" && type !== "color") {
+    // Unsaved values can be discarded when switching to a non-selectable type.
+    if (!supportsOptions) {
       updateField("values", []);
     }
   };
@@ -276,8 +304,9 @@ export default function AttributeForm({
   /**
    * Creates a new attribute or updates an existing attribute.
    *
-   * Existing selectable values are reconciled with the submitted form:
-   * removed values are deleted and new values are created.
+   * Selectable values are synchronized with the backend.
+   * If a multi-step operation fails, the latest persisted state is
+   * reloaded while preserving the user's intended form values.
    *
    * @param event - Form submission event.
    * @returns Promise resolved after submission finishes.
@@ -292,7 +321,7 @@ export default function AttributeForm({
       return;
     }
 
-    if (isEditing && (!attributeId || !originalAttribute)) {
+    if (isEditing && (!effectiveAttributeId || !originalAttribute)) {
       setNotice(
         "اطلاعات اولیه ویژگی در دسترس نیست. صفحه را دوباره بارگذاری کن.",
       );
@@ -301,6 +330,9 @@ export default function AttributeForm({
 
     setIsSubmitting(true);
     setNotice("");
+
+    // Keeps track of the attribute even if value creation fails.
+    let submittedAttributeId = effectiveAttributeId;
 
     try {
       const payload = {
@@ -314,8 +346,8 @@ export default function AttributeForm({
         active: values.status === "active",
       };
 
-      if (isEditing && attributeId && originalAttribute) {
-        await updateAdminAttribute(attributeId, payload);
+      if (isEditing && effectiveAttributeId && originalAttribute) {
+        await updateAdminAttribute(effectiveAttributeId, payload);
 
         const removedValues = originalAttribute.values.filter(
           (item) => !values.values.includes(item.value),
@@ -326,19 +358,27 @@ export default function AttributeForm({
             !originalAttribute.values.some((item) => item.value === value),
         );
 
+        // Delete values that were removed from the form.
         for (const item of removedValues) {
-          await deleteAdminAttributeValue(attributeId, item.id);
+          await deleteAdminAttributeValue(effectiveAttributeId, item.id);
         }
 
-        for (const [index, value] of addedValues.entries()) {
-          await createAdminAttributeValue(attributeId, {
+        // Create values that do not exist on the backend yet.
+        for (const value of addedValues) {
+          await createAdminAttributeValue(effectiveAttributeId, {
             value,
-            sortOrder: originalAttribute.values.length + index,
+            sortOrder: values.values.indexOf(value),
           });
         }
       } else {
         const attribute = await createAdminAttribute(payload);
 
+        // Save the ID immediately to prevent duplicate attribute creation.
+        submittedAttributeId = attribute.id;
+        setCreatedAttributeId(attribute.id);
+        setOriginalAttribute(attribute);
+
+        // Create selectable values for the newly created attribute.
         for (const [index, value] of values.values.entries()) {
           await createAdminAttributeValue(attribute.id, {
             value,
@@ -357,25 +397,23 @@ export default function AttributeForm({
             ? "به‌روزرسانی ویژگی با خطا مواجه شد."
             : "ثبت ویژگی با خطا مواجه شد.";
 
-      if (isEditing && attributeId) {
+      if (submittedAttributeId) {
         try {
-          // Reload the attribute to recover from partially completed operations.
-          const latestAttribute = await getAdminAttribute(attributeId);
+          // Reload the actual persisted state after a partial failure.
+          const latestAttribute = await getAdminAttribute(submittedAttributeId);
+
+          setCreatedAttributeId(attributeId ? null : submittedAttributeId);
 
           setOriginalAttribute(latestAttribute);
 
-          // Synchronize persisted values while preserving other unsaved form fields.
-          setValues((current) => ({
-            ...current,
-            values: latestAttribute.values.map((item) => item.value),
-          }));
-
+          // Keep values.values unchanged so the user can retry
+          // the remaining operations without losing unsaved values.
           setNotice(
-            `${errorMessage} اطلاعات مقادیر از سرور مجدداً دریافت شد. تغییرات را بررسی و دوباره تلاش کن.`,
+            `${errorMessage} اطلاعات ذخیره‌شده از سرور به‌روزرسانی شد. تغییرات را بررسی و دوباره تلاش کن.`,
           );
         } catch {
           setNotice(
-            `${errorMessage} همچنین دریافت مجدد اطلاعات ویژگی ناموفق بود. لطفاً صفحه را دوباره بارگذاری کن.`,
+            `${errorMessage} دریافت مجدد اطلاعات ویژگی ناموفق بود. لطفاً صفحه را دوباره بارگذاری کن.`,
           );
         }
       } else {
@@ -394,11 +432,11 @@ export default function AttributeForm({
    * @returns Promise resolved after the deletion finishes.
    */
   const handleDeletePersistedValue = async (valueId: number): Promise<void> => {
-    if (!attributeId) {
+    if (!effectiveAttributeId) {
       throw new Error("شناسه ویژگی معتبر نیست.");
     }
 
-    await deleteAdminAttributeValue(attributeId, valueId);
+    await deleteAdminAttributeValue(effectiveAttributeId, valueId);
 
     const deletedValue = originalAttribute?.values.find(
       (item) => item.id === valueId,
@@ -481,12 +519,10 @@ export default function AttributeForm({
         <div className="space-y-6">
           <AttributeSettingsSection
             isFilterable={values.isFilterable}
-            isRequired={values.isRequired}
             status={values.status}
             onFilterableChange={(checked) =>
               updateField("isFilterable", checked)
             }
-            onRequiredChange={(checked) => updateField("isRequired", checked)}
             onStatusChange={(status) => updateField("status", status)}
           />
 

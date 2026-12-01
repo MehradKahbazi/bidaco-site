@@ -17,8 +17,6 @@ export type AttributeFormValues = {
   values: string[];
   /** Determines whether the attribute can be used in filters. */
   isFilterable: boolean;
-  /** Determines whether the attribute is required. */
-  isRequired: boolean;
   /** Current publication status of the attribute. */
   status: "active" | "inactive";
 };
