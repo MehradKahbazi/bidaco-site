@@ -75,7 +75,7 @@ function mapAttributeToFormValues(
     values: attribute.values.map((item) => item.value),
     isFilterable: attribute.filterable,
     isRequired: false,
-    status: "active",
+    status: attribute.active ? "active" : "inactive",
   };
 }
 
@@ -311,6 +311,7 @@ export default function AttributeForm({
         filterable: values.isFilterable,
         searchable: false,
         sortOrder: originalAttribute?.sortOrder ?? 0,
+        active: values.status === "active",
       };
 
       if (isEditing && attributeId && originalAttribute) {
@@ -349,13 +350,37 @@ export default function AttributeForm({
       router.push("/admin/attributes");
       router.refresh();
     } catch (requestError) {
-      setNotice(
+      const errorMessage =
         requestError instanceof Error
           ? requestError.message
           : isEditing
             ? "به‌روزرسانی ویژگی با خطا مواجه شد."
-            : "ثبت ویژگی با خطا مواجه شد.",
-      );
+            : "ثبت ویژگی با خطا مواجه شد.";
+
+      if (isEditing && attributeId) {
+        try {
+          // Reload the attribute to recover from partially completed operations.
+          const latestAttribute = await getAdminAttribute(attributeId);
+
+          setOriginalAttribute(latestAttribute);
+
+          // Synchronize persisted values while preserving other unsaved form fields.
+          setValues((current) => ({
+            ...current,
+            values: latestAttribute.values.map((item) => item.value),
+          }));
+
+          setNotice(
+            `${errorMessage} اطلاعات مقادیر از سرور مجدداً دریافت شد. تغییرات را بررسی و دوباره تلاش کن.`,
+          );
+        } catch {
+          setNotice(
+            `${errorMessage} همچنین دریافت مجدد اطلاعات ویژگی ناموفق بود. لطفاً صفحه را دوباره بارگذاری کن.`,
+          );
+        }
+      } else {
+        setNotice(errorMessage);
+      }
     } finally {
       setIsSubmitting(false);
     }
