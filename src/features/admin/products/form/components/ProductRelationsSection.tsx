@@ -193,6 +193,7 @@ export default function ProductRelationsSection({
           <ProductRelationProductSelector
             value={selectedProduct}
             onChange={setSelectedProduct}
+            excludeProductId={productId}
             disabled={isMutating}
           />
 

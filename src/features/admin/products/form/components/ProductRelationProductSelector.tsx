@@ -14,30 +14,38 @@ import type {
 interface ProductRelationProductSelectorProps {
   value: AdminProduct | null;
   onChange: (product: AdminProduct | null) => void;
+  excludeProductId: number;
   disabled?: boolean;
 }
 
 /**
- * Searchable product selector for product relations.
+ * Searchable selector for choosing an active target product.
  *
- * @param props - Selected product and change handler.
+ * The current source product is excluded from search results.
+ *
+ * @param props - Selected product, source product identifier and handlers.
  * @returns Searchable product selector.
  */
 export default function ProductRelationProductSelector({
   value,
   onChange,
+  excludeProductId,
   disabled = false,
 }: ProductRelationProductSelectorProps) {
   const [search, setSearch] = useState("");
   const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [resultsQuery, setResultsQuery] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [errorQuery, setErrorQuery] = useState("");
 
   const normalizedSearch = search.trim();
   const canSearch = normalizedSearch.length >= 2;
 
   /**
-   * Fetches matching products with a short debounce.
+   * Searches active products and excludes the current source product.
+   *
+   * The request is debounced to avoid unnecessary API calls.
    */
   useEffect(() => {
     if (!canSearch) {
@@ -49,31 +57,46 @@ export default function ProductRelationProductSelector({
     const timeout = window.setTimeout(async () => {
       setIsLoading(true);
       setError("");
+      setErrorQuery("");
       setProducts([]);
+      setResultsQuery("");
 
       try {
         const query = new URLSearchParams({
           page: "1",
           limit: "10",
           search: normalizedSearch,
+          status: "ACTIVE",
         });
 
         const response = await clientApi<
           AdminProductsApiResponse<AdminProductsPageData>
         >(`/admin/products?${query.toString()}`);
 
-        if (!cancelled) {
-          setProducts(response.data.items ?? []);
+        if (cancelled) {
+          return;
         }
+
+        const matchingProducts = (response.data.items ?? []).filter(
+          (product) =>
+            product.id !== excludeProductId && product.status === "ACTIVE",
+        );
+
+        setProducts(matchingProducts);
+        setResultsQuery(normalizedSearch);
       } catch (requestError) {
-        if (!cancelled) {
-          setProducts([]);
-          setError(
-            requestError instanceof Error
-              ? requestError.message
-              : "جستجوی محصولات با خطا مواجه شد",
-          );
+        if (cancelled) {
+          return;
         }
+
+        setProducts([]);
+        setResultsQuery("");
+        setError(
+          requestError instanceof Error
+            ? requestError.message
+            : "جستجوی محصولات با خطا مواجه شد",
+        );
+        setErrorQuery(normalizedSearch);
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -85,18 +108,24 @@ export default function ProductRelationProductSelector({
       cancelled = true;
       window.clearTimeout(timeout);
     };
-  }, [normalizedSearch, canSearch]);
+  }, [normalizedSearch, canSearch, excludeProductId]);
 
   /**
-   * Selects a product and clears the search results.
+   * Selects a product and clears the search input.
    *
-   * @param product - Product selected by the user.
+   * @param product - Active product selected by the user.
    */
   const handleSelect = (product: AdminProduct) => {
+    if (product.id === excludeProductId || product.status !== "ACTIVE") {
+      return;
+    }
+
     onChange(product);
     setSearch("");
     setProducts([]);
+    setResultsQuery("");
     setError("");
+    setErrorQuery("");
   };
 
   /**
@@ -106,8 +135,13 @@ export default function ProductRelationProductSelector({
     onChange(null);
     setSearch("");
     setProducts([]);
+    setResultsQuery("");
     setError("");
+    setErrorQuery("");
   };
+
+  const hasCurrentResults = resultsQuery === normalizedSearch;
+  const hasCurrentError = errorQuery === normalizedSearch;
 
   return (
     <div className="space-y-2">
@@ -161,17 +195,23 @@ export default function ProductRelationProductSelector({
             <p className="text-xs text-gray-500">در حال جستجوی محصولات...</p>
           )}
 
-          {canSearch && error && (
-            <p className="text-xs text-red-600">{error}</p>
-          )}
-
-          {canSearch && !isLoading && !error && products.length === 0 && (
-            <p className="text-xs text-gray-500">
-              محصولی با این عبارت پیدا نشد.
+          {canSearch && hasCurrentError && (
+            <p role="alert" className="text-xs text-red-600">
+              {error}
             </p>
           )}
 
-          {canSearch && products.length > 0 && (
+          {canSearch &&
+            !isLoading &&
+            !hasCurrentError &&
+            hasCurrentResults &&
+            products.length === 0 && (
+              <p className="text-xs text-gray-500">
+                محصول فعال دیگری با این عبارت پیدا نشد.
+              </p>
+            )}
+
+          {canSearch && hasCurrentResults && products.length > 0 && (
             <div className="max-h-56 overflow-y-auto rounded-xl border border-[#eae9e3] bg-white">
               {products.map((product) => (
                 <button
