@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { getProductBySlug } from "@/features/products/api/products.api";
+import { getProductSeo } from "@/features/products/api/product-seo.api";
+
 import type { StorefrontProductDetail } from "@/features/products/types/product-detail.types";
 
 import ProductDetailPageContent from "@/features/products/components/detail/ProductDetailPageContent";
@@ -9,7 +11,6 @@ import ProductPageSkeleton from "@/features/products/components/detail/ProductPa
 
 /**
  * Product details depend on uncached runtime API data.
- * Render this route on demand instead of attempting instant prerendering.
  */
 export const instant = false;
 
@@ -17,14 +18,13 @@ export const instant = false;
  * Props accepted by the dynamic product detail route.
  */
 type ProductPageProps = {
-  /** Dynamic route parameters provided by Next.js. */
   params: Promise<{ slug: string }>;
 };
 
 /**
- * Generates SEO metadata using the latest product information.
+ * Generates product metadata using the product and its SEO configuration.
  *
- * @param props Dynamic route parameters.
+ * @param props - Dynamic route parameters.
  * @returns Metadata for the requested product page.
  */
 export async function generateMetadata({
@@ -35,13 +35,66 @@ export async function generateMetadata({
   try {
     const product = await getProductBySlug<StorefrontProductDetail>(slug);
 
+    let seo = null;
+
+    try {
+      seo = await getProductSeo(Number(product.id));
+    } catch {
+      seo = null;
+    }
+
+    const title = seo?.metaTitle ?? `${product.name} | بیداکو`;
+
+    const description =
+      seo?.metaDescription ??
+      product.shortDescription ??
+      product.description ??
+      undefined;
+
+    const openGraphTitle = seo?.ogTitle ?? title;
+
+    const openGraphDescription = seo?.ogDescription ?? description;
+
+    const openGraphImage = seo?.ogImage ?? product.image?.path ?? undefined;
+
+    const twitterTitle = seo?.twitterTitle ?? openGraphTitle;
+
+    const twitterDescription = seo?.twitterDescription ?? openGraphDescription;
+
+    const twitterImage = seo?.twitterImage ?? openGraphImage;
+
     return {
-      title: `${product.name} | بیداکو`,
-      description: product.shortDescription ?? product.description ?? undefined,
+      title: {
+        absolute: title,
+      },
+      description,
+      alternates: seo?.canonicalUrl
+        ? {
+            canonical: seo.canonicalUrl,
+          }
+        : undefined,
+      robots: {
+        index: seo?.index ?? true,
+        follow: seo?.follow ?? true,
+      },
+      openGraph: {
+        type: "website",
+        title: openGraphTitle,
+        description: openGraphDescription,
+        images: openGraphImage ? [openGraphImage] : undefined,
+      },
+      twitter: {
+        card: twitterImage ? "summary_large_image" : "summary",
+        title: twitterTitle,
+        description: twitterDescription,
+        images: twitterImage ? [twitterImage] : undefined,
+      },
     };
   } catch {
     return {
-      title: "محصول پیدا نشد | بیداکو",
+      title: {
+        absolute: "محصول پیدا نشد | بیداکو",
+      },
     };
   }
 }
@@ -49,12 +102,10 @@ export async function generateMetadata({
 /**
  * Renders the product detail route with a loading boundary.
  *
- * @param props Dynamic route parameters.
+ * @param props - Dynamic route parameters.
  * @returns Product detail page.
  */
 export default async function ProductPage({ params }: ProductPageProps) {
-  const { slug } = await params;
-
   return (
     <Suspense fallback={<ProductPageSkeleton />}>
       <ProductDetailPageContent params={params} />
