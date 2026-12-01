@@ -49,10 +49,20 @@ function getQuantityStep(variant?: StorefrontProductVariant): number {
 }
 
 /**
+ * Returns the maximum quantity eligible for online payment.
+ *
+ * @param variant Selected product variant.
+ * @returns Maximum online order quantity.
+ */
+function getMaxOnlineQuantity(variant?: StorefrontProductVariant): number {
+  return Math.max(1, variant?.maxOnlineOrderQuantity ?? 1);
+}
+
+/**
  * Renders product variant selection, quantity controls and price summary.
  *
- * The add-to-cart interaction remains a local placeholder until the
- * storefront cart API is integrated in a separate step.
+ * Quantities above the online purchase limit remain selectable because
+ * customers can later choose to submit the entire cart as a bulk request.
  *
  * @param props Product price, availability and variant information.
  * @returns Interactive product purchase panel.
@@ -100,6 +110,12 @@ export default function ProductPurchase({
   /** Total amount before adding the item to the cart. */
   const totalPrice = unitPrice * quantity;
 
+  /** Maximum quantity eligible for online payment. */
+  const maxOnlineQuantity = getMaxOnlineQuantity(selectedVariant);
+
+  /** Whether the selected quantity exceeds the online payment limit. */
+  const exceedsOnlineLimit = quantity > maxOnlineQuantity;
+
   /** Whether the selected option can currently be purchased. */
   const canPurchase =
     available && Boolean(selectedVariant?.available) && variants.length > 0;
@@ -120,7 +136,10 @@ export default function ProductPurchase({
   };
 
   /**
-   * Changes quantity while respecting minimum, step and upper limit.
+   * Changes quantity while respecting minimum and step.
+   *
+   * The online limit is intentionally not used as the quantity maximum,
+   * because quantities above that limit may become bulk requests.
    *
    * @param direction Quantity adjustment direction.
    */
@@ -248,6 +267,22 @@ export default function ProductPurchase({
           </p>
         )}
 
+        {selectedVariant && (
+          <div className="mt-4 rounded-xl border border-[#eae9e3] bg-[#f8f8f4] px-4 py-3">
+            <p className="text-xs leading-6 text-[#62675f]">
+              حداکثر تعداد خرید آنلاین این بسته:
+              <span className="mx-1 font-bold text-[#123f35]">
+                {formatPrice(maxOnlineQuantity)}
+              </span>
+              عدد
+            </p>
+
+            <p className="mt-1 text-xs leading-6 text-[#777970]">
+              برای تعداد بیشتر می‌توانید درخواست خرید عمده ثبت کنید.
+            </p>
+          </div>
+        )}
+
         <div className="mt-5 flex items-center justify-between gap-4">
           <span className="text-sm font-semibold text-[#303b32]">تعداد</span>
 
@@ -281,6 +316,21 @@ export default function ProductPurchase({
           </div>
         </div>
 
+        {exceedsOnlineLimit && (
+          <div
+            role="status"
+            className="mt-3 rounded-xl border border-[#ead8b8] bg-[#fff9ed] px-4 py-3"
+          >
+            <p className="text-xs font-semibold leading-6 text-[#8a5a16]">
+              تعداد انتخاب‌شده بیشتر از سقف خرید آنلاین است.
+            </p>
+            <p className="mt-1 text-xs leading-6 text-[#8a5a16]">
+              در سبد خرید می‌توانید بین خرید آنلاین تا سقف مجاز یا ثبت کل سبد
+              به‌صورت درخواست عمده انتخاب کنید.
+            </p>
+          </div>
+        )}
+
         <div className="mt-5 flex items-center justify-between rounded-xl bg-[#f6f7f2] px-4 py-3">
           <span className="text-sm text-[#62675f]">مبلغ کل</span>
           <span className="text-lg font-bold text-[#123f35]">
@@ -309,7 +359,6 @@ export default function ProductPurchase({
         )}
       </section>
 
-      {/* نوار خرید ثابت در موبایل */}
       <div className="fixed inset-x-0 bottom-16 z-30 border-t border-[#eae9e3] bg-[#fffefb]/95 px-4 py-3 backdrop-blur-md md:hidden">
         <div className="mx-auto flex max-w-lg items-center gap-3">
           <div className="min-w-0 flex-1">

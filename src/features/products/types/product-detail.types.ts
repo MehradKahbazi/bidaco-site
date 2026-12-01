@@ -82,6 +82,8 @@ export interface StorefrontProductVariant {
   minOrderQuantity: number;
   /** Quantity increment applied to order quantity changes. */
   orderQuantityStep: number;
+  /** Maximum quantity that can be purchased through online payment. */
+  maxOnlineOrderQuantity: number;
   /** Whether this variant currently has available stock. */
   available: boolean;
   /** Available quantity across active warehouses. */
