@@ -476,58 +476,165 @@ export function useProductForm(productId?: string): UseProductFormReturn {
   /**
    * Validates and submits the product create/update request.
    *
+   * Performs client-side validation for:
+   * - Variant existence and active status.
+   * - Exactly one active default variant.
+   * - SKU presence, length and uniqueness.
+   * - Pricing and ordering constraints.
+   * - Warehouse stock quantities.
+   *
+   * Builds the API payload and sends either a POST or PATCH request
+   * depending on the current form mode.
+   *
    * @param event - Product form submission event.
+   * @returns A promise that resolves when submission handling completes.
    */
   const handleSubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
 
+      if (saving) return;
+
       setError("");
       setSuccess("");
 
-      if (values.variants.length === 0) {
-        setError("محصول باید حداقل یک متغیر داشته باشد");
-        return;
-      }
-
-      const activeVariants = values.variants.filter(
-        (variant) => variant.active,
-      );
-
-      if (activeVariants.length === 0) {
-        setError("حداقل یک متغیر باید فعال باشد");
-        return;
-      }
-
-      const defaultVariants = values.variants.filter(
-        (variant) => variant.isDefault,
-      );
-
-      if (defaultVariants.length !== 1 || !defaultVariants[0].active) {
-        setError("یک متغیر فعال را به‌عنوان پیش‌فرض انتخاب کن");
-        return;
-      }
-
-      const invalidVariant = values.variants.some(
-        (variant) =>
-          !variant.sku.trim() ||
-          variant.price === "" ||
-          !Number.isInteger(Number(variant.price)) ||
-          Number(variant.price) < 0 ||
-          Number(variant.minOrderQuantity) < 1 ||
-          Number(variant.orderQuantityStep) < 1,
-      );
-
-      if (invalidVariant) {
-        setError("اطلاعات SKU، قیمت و حداقل تعداد سفارش متغیرها را بررسی کن");
-        return;
-      }
-
-      setSaving(true);
-
       try {
+        /**
+         * Ensures that the product contains at least one variant.
+         */
+        if (values.variants.length === 0) {
+          throw new Error("محصول باید حداقل یک متغیر داشته باشد");
+        }
+
+        /**
+         * Retrieves all currently active variants.
+         */
+        const activeVariants = values.variants.filter(
+          (variant) => variant.active,
+        );
+
+        if (activeVariants.length === 0) {
+          throw new Error("حداقل یک متغیر باید فعال باشد");
+        }
+
+        /**
+         * Ensures that exactly one variant is marked as default.
+         */
+        const defaultVariants = values.variants.filter(
+          (variant) => variant.isDefault,
+        );
+
+        if (defaultVariants.length !== 1) {
+          throw new Error("محصول باید دقیقاً یک متغیر پیش‌فرض داشته باشد");
+        }
+
+        /**
+         * Ensures that the default variant is active.
+         */
+        if (!defaultVariants[0].active) {
+          throw new Error("متغیر پیش‌فرض باید فعال باشد");
+        }
+
+        /**
+         * Normalizes SKU values before validating uniqueness.
+         */
+        const normalizedSkus = values.variants.map((variant) =>
+          variant.sku.trim().toLowerCase(),
+        );
+
+        if (normalizedSkus.some((sku) => !sku)) {
+          throw new Error("وارد کردن SKU برای تمام متغیرها الزامی است");
+        }
+
+        if (normalizedSkus.some((sku) => sku.length > 100)) {
+          throw new Error("SKU نمی‌تواند بیشتر از ۱۰۰ کاراکتر باشد");
+        }
+
+        if (new Set(normalizedSkus).size !== normalizedSkus.length) {
+          throw new Error("SKU متغیرها نباید تکراری باشند");
+        }
+
+        /**
+         * Validates pricing, ordering and stock values for each variant.
+         */
+        for (const [index, variant] of values.variants.entries()) {
+          const variantNumber = index + 1;
+
+          const price = Number(variant.price);
+
+          const comparePrice =
+            variant.comparePrice.trim() === ""
+              ? null
+              : Number(variant.comparePrice);
+
+          const minOrderQuantity = Number(variant.minOrderQuantity);
+
+          const orderQuantityStep = Number(variant.orderQuantityStep);
+
+          const sortOrder = Number(variant.sortOrder);
+
+          if (!Number.isInteger(price) || price < 0) {
+            throw new Error(`قیمت متغیر شماره ${variantNumber} معتبر نیست`);
+          }
+
+          if (
+            comparePrice !== null &&
+            (!Number.isInteger(comparePrice) || comparePrice < 0)
+          ) {
+            throw new Error(
+              `قیمت مقایسه‌ای متغیر شماره ${variantNumber} معتبر نیست`,
+            );
+          }
+
+          if (!Number.isInteger(minOrderQuantity) || minOrderQuantity < 1) {
+            throw new Error(
+              `حداقل تعداد سفارش متغیر شماره ${variantNumber} باید حداقل ۱ باشد`,
+            );
+          }
+
+          if (!Number.isInteger(orderQuantityStep) || orderQuantityStep < 1) {
+            throw new Error(
+              `گام سفارش متغیر شماره ${variantNumber} باید حداقل ۱ باشد`,
+            );
+          }
+
+          if (!Number.isInteger(sortOrder) || sortOrder < 0) {
+            throw new Error(
+              `ترتیب نمایش متغیر شماره ${variantNumber} معتبر نیست`,
+            );
+          }
+
+          /**
+           * Validates warehouse identifiers and stock quantities.
+           */
+          for (const [warehouseId, rawQuantity] of Object.entries(
+            variant.stocks,
+          )) {
+            const quantity = Number(rawQuantity);
+
+            if (
+              !Number.isInteger(Number(warehouseId)) ||
+              Number(warehouseId) <= 0 ||
+              !Number.isInteger(quantity) ||
+              quantity < 0
+            ) {
+              throw new Error(
+                `موجودی انبار متغیر شماره ${variantNumber} معتبر نیست`,
+              );
+            }
+          }
+        }
+
+        setSaving(true);
+
+        /**
+         * Builds the normalized product payload.
+         */
         const payload = buildPayload(values, isEditing, productAttributes);
 
+        /**
+         * Sends the appropriate create or update request.
+         */
         if (isEditing) {
           await clientApi(`/admin/products/${productId}`, {
             method: "PATCH",
@@ -542,6 +649,9 @@ export function useProductForm(productId?: string): UseProductFormReturn {
 
         setSuccess("اطلاعات محصول با موفقیت ذخیره شد");
 
+        /**
+         * Redirects to the product list after successful submission.
+         */
         router.push("/admin/products");
         router.refresh();
       } catch (submitError) {
@@ -554,7 +664,7 @@ export function useProductForm(productId?: string): UseProductFormReturn {
         setSaving(false);
       }
     },
-    [values, isEditing, productId, router, productAttributes],
+    [values, saving, isEditing, productId, router, productAttributes],
   );
 
   return {
