@@ -1,0 +1,178 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import {
+  isSameOriginRequest,
+  proxyAuthenticatedUserRequest,
+} from "@/lib/api/auth-bff";
+
+/**
+ * Defines the dynamic bulk order request route parameters.
+ */
+type BulkOrderRequestRouteContext = {
+  params: Promise<{
+    path: string[];
+  }>;
+};
+
+/**
+ * Checks whether a bulk order request API path is supported.
+ *
+ * @param path - Segments received from the dynamic route.
+ * @param method - Incoming HTTP method.
+ * @returns True when the path is valid for the specified method.
+ */
+function isAllowedPath(path: string[], method: string): boolean {
+  if (!Array.isArray(path) || path.length === 0) {
+    return false;
+  }
+
+  if (method === "GET") {
+    return path.length === 1 && /^\d+$/.test(path[0]);
+  }
+
+  if (method === "POST") {
+    return (
+      path.length === 2 &&
+      /^\d+$/.test(path[0]) &&
+      path[1] === "payment-evidence"
+    );
+  }
+
+  if (method === "PATCH") {
+    if (
+      path.length === 2 &&
+      /^\d+$/.test(path[0]) &&
+      ["confirm", "reject"].includes(path[1])
+    ) {
+      return true;
+    }
+
+    return (
+      path.length === 3 &&
+      /^\d+$/.test(path[0]) &&
+      path[1] === "payment-evidence" &&
+      /^\d+$/.test(path[2])
+    );
+  }
+
+  return false;
+}
+
+/**
+ * Builds the backend endpoint from validated route segments.
+ *
+ * @param path - Validated route segments.
+ * @returns Backend API path.
+ */
+function buildBackendPath(path: string[]): string {
+  return `/admin/bulk-order-requests/${path.join("/")}`;
+}
+
+/**
+ * Retrieves one bulk order request.
+ *
+ * @param request - Incoming details request.
+ * @param context - Dynamic route parameters.
+ * @returns Backend response with its original HTTP status.
+ */
+export async function GET(
+  request: NextRequest,
+  context: BulkOrderRequestRouteContext,
+): Promise<NextResponse> {
+  const { path } = await context.params;
+
+  if (!isAllowedPath(path, "GET")) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "مسیر درخواست معتبر نیست",
+      },
+      { status: 404 },
+    );
+  }
+
+  return proxyAuthenticatedUserRequest(
+    request,
+    `${buildBackendPath(path)}${request.nextUrl.search}`,
+  );
+}
+
+/**
+ * Adds administrator-submitted payment evidence.
+ *
+ * @param request - Incoming evidence submission request.
+ * @param context - Dynamic route parameters.
+ * @returns Backend response with its original HTTP status.
+ *
+ * @remarks
+ * Same-origin validation protects this state-changing BFF route.
+ * Backend guards enforce authentication and authorization.
+ */
+export async function POST(
+  request: NextRequest,
+  context: BulkOrderRequestRouteContext,
+): Promise<NextResponse> {
+  const { path } = await context.params;
+
+  if (!isAllowedPath(path, "POST")) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "مسیر درخواست معتبر نیست",
+      },
+      { status: 404 },
+    );
+  }
+
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "درخواست نامعتبر است",
+      },
+      { status: 403 },
+    );
+  }
+
+  return proxyAuthenticatedUserRequest(request, buildBackendPath(path));
+}
+
+/**
+ * Reviews payment evidence or changes the final request status.
+ *
+ * @param request - Incoming administrative update request.
+ * @param context - Dynamic route parameters.
+ * @returns Backend response with its original HTTP status.
+ *
+ * @remarks
+ * Same-origin validation protects all state-changing operations.
+ * Backend guards enforce permissions and business rules.
+ */
+export async function PATCH(
+  request: NextRequest,
+  context: BulkOrderRequestRouteContext,
+): Promise<NextResponse> {
+  const { path } = await context.params;
+
+  if (!isAllowedPath(path, "PATCH")) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "مسیر درخواست معتبر نیست",
+      },
+      { status: 404 },
+    );
+  }
+
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "درخواست نامعتبر است",
+      },
+      { status: 403 },
+    );
+  }
+
+  return proxyAuthenticatedUserRequest(request, buildBackendPath(path));
+}

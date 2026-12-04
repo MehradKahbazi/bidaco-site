@@ -1,0 +1,138 @@
+import { clientApi } from "@/lib/api/client";
+
+import type {
+  AdminBulkOrderRequest,
+  BulkOrderRequestApiResponse,
+  CreateBulkOrderPaymentEvidencePayload,
+  RejectBulkOrderRequestPayload,
+  ReviewBulkOrderPaymentEvidencePayload,
+} from "../types/bulk-order-request.types";
+
+/**
+ * Query keys for administrative bulk order requests.
+ */
+export const bulkOrderRequestKeys = {
+  all: ["admin", "bulk-order-requests"] as const,
+  lists: () => [...bulkOrderRequestKeys.all, "list"] as const,
+  details: () => [...bulkOrderRequestKeys.all, "detail"] as const,
+  detail: (requestId: number) =>
+    [...bulkOrderRequestKeys.details(), requestId] as const,
+};
+
+/**
+ * Retrieves all bulk order requests.
+ *
+ * @returns All requests with their related customer and payment information.
+ */
+export async function getAdminBulkOrderRequests(): Promise<
+  AdminBulkOrderRequest[]
+> {
+  const response = await clientApi<
+    BulkOrderRequestApiResponse<AdminBulkOrderRequest[]>
+  >("/admin/bulk-order-requests");
+
+  return response.data;
+}
+
+/**
+ * Retrieves one bulk order request.
+ *
+ * @param requestId - Identifier of the requested bulk order.
+ * @returns The request and its related information.
+ */
+export async function getAdminBulkOrderRequest(
+  requestId: number,
+): Promise<AdminBulkOrderRequest> {
+  const response = await clientApi<
+    BulkOrderRequestApiResponse<AdminBulkOrderRequest>
+  >(`/admin/bulk-order-requests/${requestId}`);
+
+  return response.data;
+}
+
+/**
+ * Adds payment evidence to a bulk order request.
+ *
+ * @param requestId - Identifier of the target request.
+ * @param payload - Tracking number, receipt media, and optional description.
+ * @returns The created payment evidence.
+ */
+export async function addAdminBulkOrderPaymentEvidence(
+  requestId: number,
+  payload: CreateBulkOrderPaymentEvidencePayload,
+): Promise<AdminBulkOrderRequest["paymentEvidences"][number]> {
+  const response = await clientApi<
+    BulkOrderRequestApiResponse<
+      AdminBulkOrderRequest["paymentEvidences"][number]
+    >
+  >(`/admin/bulk-order-requests/${requestId}/payment-evidence`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+
+  return response.data;
+}
+
+/**
+ * Reviews one payment evidence.
+ *
+ * @param requestId - Identifier of the parent request.
+ * @param evidenceId - Identifier of the payment evidence.
+ * @param payload - Verification or rejection decision.
+ * @returns The updated payment evidence.
+ */
+export async function reviewAdminBulkOrderPaymentEvidence(
+  requestId: number,
+  evidenceId: number,
+  payload: ReviewBulkOrderPaymentEvidencePayload,
+): Promise<AdminBulkOrderRequest["paymentEvidences"][number]> {
+  const response = await clientApi<
+    BulkOrderRequestApiResponse<
+      AdminBulkOrderRequest["paymentEvidences"][number]
+    >
+  >(`/admin/bulk-order-requests/${requestId}/payment-evidence/${evidenceId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+
+  return response.data;
+}
+
+/**
+ * Confirms a bulk order request.
+ *
+ * @param requestId - Identifier of the request to confirm.
+ * @returns The confirmed request.
+ */
+export async function confirmAdminBulkOrderRequest(
+  requestId: number,
+): Promise<AdminBulkOrderRequest> {
+  const response = await clientApi<
+    BulkOrderRequestApiResponse<AdminBulkOrderRequest>
+  >(`/admin/bulk-order-requests/${requestId}/confirm`, {
+    method: "PATCH",
+  });
+
+  return response.data;
+}
+
+/**
+ * Rejects a bulk order request.
+ *
+ * @param requestId - Identifier of the request to reject.
+ * @param payload - Required rejection reason.
+ * @returns The rejected request.
+ */
+export async function rejectAdminBulkOrderRequest(
+  requestId: number,
+  payload: RejectBulkOrderRequestPayload,
+): Promise<AdminBulkOrderRequest> {
+  const response = await clientApi<
+    BulkOrderRequestApiResponse<AdminBulkOrderRequest>
+  >(`/admin/bulk-order-requests/${requestId}/reject`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+
+  return response.data;
+}

@@ -26,6 +26,7 @@ import {
   X,
   ChevronLeft,
   Building2,
+  ClipboardList,
 } from "lucide-react";
 
 type AdminSidebarProps = {
@@ -61,6 +62,11 @@ const menuGroups = [
         icon: Building2,
       },
       { label: "سفارش‌ها", href: "/admin/orders", icon: ShoppingCart },
+      {
+        label: "درخواست‌های خرید عمده",
+        href: "/admin/bulk-order-requests",
+        icon: ClipboardList,
+      },
       {
         label: "تخفیف‌ها",
         href: "/admin/discounts",
@@ -118,6 +124,12 @@ const menuGroups = [
   },
 ];
 
+/**
+ * Renders the administrative sidebar and navigation groups.
+ *
+ * @param props - Sidebar visibility and close handler.
+ * @returns Administrative navigation sidebar.
+ */
 export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const pathname = usePathname();
 
@@ -127,7 +139,6 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         isOpen ? "translate-x-0" : "translate-x-full"
       }`}
     >
-      {/* Brand */}
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-[#eae9e3] px-5">
         <Link
           href="/admin"
@@ -154,7 +165,6 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         </button>
       </div>
 
-      {/* Navigation */}
       <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-5">
         {menuGroups.map((group) => (
           <div key={group.title}>
@@ -204,7 +214,6 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         ))}
       </nav>
 
-      {/* Sidebar footer */}
       <div className="shrink-0 border-t border-[#eae9e3] p-4">
         <Link
           href="/"
