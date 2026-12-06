@@ -7,20 +7,37 @@ import {
   ShoppingBag,
   MapPin,
   Heart,
+  ClipboardList,
   ChevronLeft,
 } from "lucide-react";
 
 const accountLinks = [
   { label: "پروفایل من", href: "/account", icon: UserRound },
   { label: "سفارش‌های من", href: "/account/orders", icon: ShoppingBag },
+  {
+    label: "درخواست‌های عمده",
+    href: "/account/bulk-order-requests",
+    icon: ClipboardList,
+  },
   { label: "آدرس‌های من", href: "/account/addresses", icon: MapPin },
   { label: "علاقه‌مندی‌ها", href: "/wishlist", icon: Heart },
 ];
 
+/**
+ * Renders navigation links for the customer account area.
+ *
+ * @returns Customer account sidebar.
+ */
 export default function AccountSidebar() {
   const pathname = usePathname();
 
-  function isActive(href: string) {
+  /**
+   * Checks whether an account navigation link is active.
+   *
+   * @param href - Link destination.
+   * @returns Whether the current route matches the link.
+   */
+  function isActive(href: string): boolean {
     if (href === "/account") {
       return pathname === "/account";
     }
