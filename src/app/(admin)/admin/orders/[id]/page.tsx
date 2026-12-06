@@ -1,18 +1,28 @@
 import { notFound } from "next/navigation";
-import OrderDetails from "@/features/admin/orders/components/OrderDetails";
-import { mockOrders } from "@/features/admin/orders/data/orders.mock";
 
+import OrderDetails from "@/features/admin/orders/components/order-details/OrderDetails";
+/**
+ * Defines the dynamic administrative order page parameters.
+ */
 type PageProps = {
-  params: Promise<{ id: string }>;
+  params: Promise<{
+    id: string;
+  }>;
 };
 
+/**
+ * Renders the administrative details page for one order.
+ *
+ * @param props - Next.js page properties.
+ * @returns Order details page.
+ */
 export default async function AdminOrderDetailsPage({ params }: PageProps) {
   const { id } = await params;
-  const order = mockOrders.find((item) => item.id === id);
+  const orderId = Number(id);
 
-  if (!order) {
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) {
     notFound();
   }
 
-  return <OrderDetails order={order} />;
+  return <OrderDetails orderId={orderId} />;
 }
