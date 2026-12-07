@@ -1,17 +1,41 @@
 import { Check } from "lucide-react";
+
 import type { CheckoutStep } from "../types/checkout.types";
 
-const steps: { id: CheckoutStep; title: string }[] = [
-  { id: 1, title: "اطلاعات گیرنده" },
-  { id: 2, title: "روش ارسال" },
-  { id: 3, title: "پرداخت و تأیید" },
+/**
+ * Static checkout step definitions.
+ */
+const steps: Array<{
+  id: CheckoutStep;
+  title: string;
+}> = [
+  {
+    id: 1,
+    title: "آدرس تحویل",
+  },
+  {
+    id: 2,
+    title: "بازبینی و ثبت",
+  },
 ];
 
+/**
+ * Props accepted by the checkout stepper.
+ */
 type CheckoutStepperProps = {
+  /** Currently active checkout step. */
   currentStep: CheckoutStep;
+
+  /** Called when the customer navigates to a completed step. */
   onStepClick: (step: CheckoutStep) => void;
 };
 
+/**
+ * Displays checkout progress and allows navigation to completed steps.
+ *
+ * @param props - Stepper component properties.
+ * @returns Checkout progress navigation.
+ */
 export default function CheckoutStepper({
   currentStep,
   onStepClick,
@@ -22,7 +46,7 @@ export default function CheckoutStepper({
         {steps.map((step, index) => {
           const completed = step.id < currentStep;
           const active = step.id === currentStep;
-          const clickable = step.id < currentStep;
+          const clickable = completed;
 
           return (
             <li

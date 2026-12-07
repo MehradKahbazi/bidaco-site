@@ -1,41 +1,30 @@
-import type { OrderStatus } from "../types/account.types";
+import {
+  CUSTOMER_ORDER_STATUS_LABELS,
+  CUSTOMER_ORDER_STATUS_STYLES,
+} from "../types/order.types";
 
-const statusConfig: Record<OrderStatus, { label: string; className: string }> =
-  {
-    pending: {
-      label: "در انتظار پرداخت",
-      className: "bg-amber-50 text-amber-700",
-    },
-    processing: {
-      label: "در حال آماده‌سازی",
-      className: "bg-blue-50 text-blue-700",
-    },
-    shipped: {
-      label: "ارسال شده",
-      className: "bg-violet-50 text-violet-700",
-    },
-    delivered: {
-      label: "تحویل شده",
-      className: "bg-emerald-50 text-emerald-700",
-    },
-    cancelled: {
-      label: "لغو شده",
-      className: "bg-red-50 text-red-700",
-    },
-  };
+import type { CustomerOrderStatus } from "../types/order.types";
 
-type OrderStatusBadgeProps = {
-  status: OrderStatus;
-};
+/**
+ * Props accepted by the customer order status badge.
+ */
+interface OrderStatusBadgeProps {
+  /** Current backend order status. */
+  status: CustomerOrderStatus;
+}
 
+/**
+ * Displays a localized badge for the current order status.
+ *
+ * @param props - Badge properties.
+ * @returns Styled order status badge.
+ */
 export default function OrderStatusBadge({ status }: OrderStatusBadgeProps) {
-  const config = statusConfig[status];
-
   return (
     <span
-      className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-xs font-medium ${config.className}`}
+      className={`inline-flex w-fit items-center rounded-full px-3 py-1.5 text-xs font-medium ${CUSTOMER_ORDER_STATUS_STYLES[status]}`}
     >
-      {config.label}
+      {CUSTOMER_ORDER_STATUS_LABELS[status]}
     </span>
   );
 }
