@@ -1,3 +1,8 @@
+import type {
+  BulkOrderDeliveryAddress,
+  BulkOrderDeliveryShippingMethod,
+} from "@/features/bulk-order-requests/types/bulk-order-delivery.types";
+
 export type BulkOrderRequestStatus =
   | "AWAITING_PAYMENT"
   | "PAYMENT_UNDER_REVIEW"
@@ -84,9 +89,18 @@ export interface AdminBulkOrderRequest {
   reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
+
   customer: BulkOrderRequestCustomer;
+
+  addressId: number | null;
+  address: BulkOrderDeliveryAddress | null;
+
+  shippingMethodId: number | null;
+  shippingMethod: BulkOrderDeliveryShippingMethod | null;
+
   items: BulkOrderRequestItem[];
   paymentEvidences: BulkOrderRequestPaymentEvidence[];
+
   reviewedBy: {
     id: number;
     firstName: string | null;
