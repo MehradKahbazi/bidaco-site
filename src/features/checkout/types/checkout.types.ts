@@ -1,12 +1,17 @@
 /**
  * Available checkout navigation steps.
+ *
+ * @remarks
+ * 1. Delivery address
+ * 2. Shipping method
+ * 3. Order review and submission
  */
-export type CheckoutStep = 1 | 2;
+export type CheckoutStep = 1 | 2 | 3;
 
 /**
  * Legacy shipping method identifiers.
  *
- * @deprecated Shipping selection is not currently supported by the backend.
+ * @deprecated Use CheckoutShippingMethod from checkout.api instead.
  */
 export type ShippingMethod = "standard" | "express";
 
@@ -35,7 +40,7 @@ export type CheckoutCustomer = {
 /**
  * Legacy mock checkout state.
  *
- * @deprecated The real checkout flow manages its state in CheckoutPage.
+ * @deprecated The real checkout flow manages its state in useCheckout.
  */
 export type CheckoutState = {
   currentStep: CheckoutStep;
@@ -60,7 +65,7 @@ export type CheckoutProduct = {
 /**
  * Legacy mock shipping option.
  *
- * @deprecated Shipping options are not currently provided by the backend.
+ * @deprecated Shipping options are now retrieved from the backend.
  */
 export type ShippingOption = {
   id: ShippingMethod;

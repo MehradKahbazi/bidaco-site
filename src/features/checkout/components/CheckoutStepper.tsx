@@ -15,6 +15,10 @@ const steps: Array<{
   },
   {
     id: 2,
+    title: "روش ارسال",
+  },
+  {
+    id: 3,
     title: "بازبینی و ثبت",
   },
 ];
@@ -46,7 +50,6 @@ export default function CheckoutStepper({
         {steps.map((step, index) => {
           const completed = step.id < currentStep;
           const active = step.id === currentStep;
-          const clickable = completed;
 
           return (
             <li
@@ -65,7 +68,7 @@ export default function CheckoutStepper({
             >
               <button
                 type="button"
-                disabled={!clickable}
+                disabled={!completed}
                 onClick={() => onStepClick(step.id)}
                 aria-current={active ? "step" : undefined}
                 className="relative z-10 flex flex-col items-center gap-2 disabled:cursor-default"

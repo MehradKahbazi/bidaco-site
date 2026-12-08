@@ -1,4 +1,5 @@
 import type { CartItem } from "@/features/cart/api/cart.api";
+import type { CheckoutShippingMethod } from "@/features/checkout/api/checkout.api";
 
 /**
  * Props accepted by the checkout order summary.
@@ -6,6 +7,9 @@ import type { CartItem } from "@/features/cart/api/cart.api";
 type CheckoutOrderSummaryProps = {
   /** Cart items captured for the current checkout session. */
   items: CartItem[];
+
+  /** Selected shipping method, when an online order exists. */
+  shippingMethod: CheckoutShippingMethod | null;
 };
 
 /**
@@ -14,36 +18,83 @@ type CheckoutOrderSummaryProps = {
  * @param amount - Amount in the store currency.
  * @returns Formatted amount with the toman currency label.
  */
-function formatPrice(amount: number): string {
+function formatPrice(amount: number | null): string {
+  if (amount === null || !Number.isFinite(amount)) {
+    return "نامشخص";
+  }
+
   return `${new Intl.NumberFormat("fa-IR").format(amount)} تومان`;
 }
 
 /**
- * Calculates the subtotal of a collection of cart items.
+ * Calculates the subtotal using backend-calculated cart line totals.
  *
  * @param items - Cart items included in the calculation.
- * @returns Sum of all item prices multiplied by their quantities.
+ * @returns Sum of all item totals, or null when a line total is invalid.
+ *
+ * @remarks
+ * The cart API provides totalPrice for each item. Using this value avoids
+ * recalculating prices from potentially changed variant prices.
  */
-function calculateSubtotal(items: CartItem[]): number {
-  return items.reduce(
-    (total, item) => total + item.variant.price * item.quantity,
-    0,
-  );
+function calculateSubtotal(items: CartItem[]): number | null {
+  let subtotal = 0;
+
+  for (const item of items) {
+    if (!Number.isFinite(item.totalPrice) || item.totalPrice < 0) {
+      return null;
+    }
+
+    subtotal += item.totalPrice;
+  }
+
+  return Number.isFinite(subtotal) ? subtotal : null;
+}
+
+/**
+ * Parses the selected shipping method price.
+ *
+ * @param shippingMethod - Selected shipping method, if available.
+ * @returns Valid shipping amount, or null when unavailable or invalid.
+ */
+function getShippingAmount(
+  shippingMethod: CheckoutShippingMethod | null,
+): number | null {
+  if (!shippingMethod) {
+    return null;
+  }
+
+  const rawPrice = shippingMethod.price;
+
+  if (typeof rawPrice !== "string" || !rawPrice.trim()) {
+    return null;
+  }
+
+  const amount = Number(rawPrice);
+
+  if (!Number.isFinite(amount) || amount < 0) {
+    return null;
+  }
+
+  return amount;
 }
 
 /**
  * Displays cart items and separates online and bulk purchase groups.
  *
- * @param props - Order summary component properties.
+ * @param props - Checkout order summary properties.
  * @returns Checkout order summary.
  *
  * @remarks
- * An entire cart line is assigned to one purchase flow.
- * Quantities at or below the variant online limit are online items.
- * Quantities above that limit are bulk request items.
+ * Shipping is charged only for the online order.
+ * Bulk request items are displayed separately because their payment and
+ * shipping coordination take place outside the online checkout payment.
+ *
+ * Cart line totals are taken from the cart API response rather than
+ * recalculated using the current variant price.
  */
 export default function CheckoutOrderSummary({
   items,
+  shippingMethod,
 }: CheckoutOrderSummaryProps) {
   const onlineItems = items.filter(
     (item) => item.quantity <= item.variant.maxOnlineOrderQuantity,
@@ -55,7 +106,19 @@ export default function CheckoutOrderSummary({
 
   const onlineSubtotal = calculateSubtotal(onlineItems);
   const bulkSubtotal = calculateSubtotal(bulkItems);
-  const total = onlineSubtotal + bulkSubtotal;
+
+  const shippingAmount =
+    onlineItems.length > 0 ? getShippingAmount(shippingMethod) : 0;
+
+  const onlineTotal =
+    onlineSubtotal !== null && shippingAmount !== null
+      ? onlineSubtotal + shippingAmount
+      : null;
+
+  const cartValue =
+    onlineSubtotal !== null && bulkSubtotal !== null
+      ? onlineSubtotal + bulkSubtotal
+      : null;
 
   return (
     <aside className="overflow-hidden rounded-2xl border border-[#eae9e3] bg-white">
@@ -66,8 +129,6 @@ export default function CheckoutOrderSummary({
       <div className="space-y-4 p-4">
         {items.map((item) => {
           const isBulk = item.quantity > item.variant.maxOnlineOrderQuantity;
-
-          const lineTotal = item.variant.price * item.quantity;
 
           return (
             <div
@@ -99,7 +160,7 @@ export default function CheckoutOrderSummary({
               </div>
 
               <p className="shrink-0 text-xs font-semibold text-[#303b32]">
-                {formatPrice(lineTotal)}
+                {formatPrice(item.totalPrice)}
               </p>
             </div>
           );
@@ -123,17 +184,45 @@ export default function CheckoutOrderSummary({
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[#777970]">هزینه ارسال</span>
+        {onlineItems.length > 0 && (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[#777970]">روش ارسال</span>
 
-          <span className="font-medium text-[#303b32]">فعلاً صفر</span>
-        </div>
+              <span className="text-left font-medium text-[#303b32]">
+                {shippingMethod?.name ?? "انتخاب نشده"}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[#777970]">هزینه ارسال سفارش آنلاین</span>
+
+              <span className="font-medium text-[#303b32]">
+                {shippingAmount === null
+                  ? "پس از انتخاب روش ارسال"
+                  : formatPrice(shippingAmount)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-[#eae9e3] pt-3">
+              <span className="font-bold text-[#123f35]">
+                مبلغ قابل پرداخت آنلاین
+              </span>
+
+              <span className="text-base font-bold text-[#123f35]">
+                {onlineTotal === null
+                  ? "پس از انتخاب روش ارسال"
+                  : formatPrice(onlineTotal)}
+              </span>
+            </div>
+          </>
+        )}
 
         <div className="flex items-center justify-between gap-3 border-t border-[#eae9e3] pt-3">
-          <span className="font-bold text-[#123f35]">مجموع ارزش سبد</span>
+          <span className="text-xs text-[#777970]">ارزش کالاهای سبد</span>
 
-          <span className="text-base font-bold text-[#123f35]">
-            {formatPrice(total)}
+          <span className="font-semibold text-[#303b32]">
+            {formatPrice(cartValue)}
           </span>
         </div>
       </div>

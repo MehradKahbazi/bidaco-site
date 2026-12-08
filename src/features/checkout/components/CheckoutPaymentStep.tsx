@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, CreditCard, Package } from "lucide-react";
+import { CheckCircle2, Clock3, CreditCard, Package } from "lucide-react";
 
 import type { UserAddress } from "@/features/account/types/address.types";
 
@@ -9,7 +9,7 @@ import type { UserAddress } from "@/features/account/types/address.types";
  * Props accepted by the checkout review and payment step.
  */
 type CheckoutPaymentStepProps = {
-  /** Selected delivery address, when an online order exists. */
+  /** Selected delivery address for the checkout. */
   address: UserAddress | null;
 
   /** Determines whether the cart contains online-eligible items. */
@@ -23,6 +23,9 @@ type CheckoutPaymentStepProps = {
 
   /** Created bulk request number, when available. */
   bulkRequestNumber: string | null;
+
+  /** Indicates whether online payment has been completed. */
+  paymentCompleted: boolean;
 
   /** Label displayed on the final submission button. */
   submitLabel: string;
@@ -38,16 +41,15 @@ type CheckoutPaymentStepProps = {
 };
 
 /**
- * Displays the final checkout review and payment information.
+ * Displays the final checkout review and operation statuses.
  *
  * @param props - Checkout review component properties.
  * @returns Final checkout review step.
  *
  * @remarks
- * Online orders use the configured test gateway.
- * Bulk order requests are paid outside the website after coordination.
- * No cash-on-delivery option is exposed because the backend does not
- * currently implement that payment method.
+ * A delivery address is required for both online orders and bulk requests.
+ * Online payment and bulk request registration are tracked independently.
+ * Bulk request payment is handled outside the website.
  */
 export default function CheckoutPaymentStep({
   address,
@@ -55,12 +57,15 @@ export default function CheckoutPaymentStep({
   hasBulkItems,
   orderNumber,
   bulkRequestNumber,
+  paymentCompleted,
   submitLabel,
   isSubmitting,
   onBack,
   onSubmit,
 }: CheckoutPaymentStepProps) {
   const [showConfirmation, setShowConfirmation] = useState(false);
+
+  const hasCheckoutItems = hasOnlineItems || hasBulkItems;
 
   return (
     <div className="space-y-6">
@@ -70,11 +75,11 @@ export default function CheckoutPaymentStep({
         </h2>
 
         <p className="mt-1 text-sm leading-6 text-[#777970]">
-          جزئیات سفارش آنلاین و درخواست خرید عمده را بررسی کن.
+          جزئیات سفارش آنلاین، درخواست خرید عمده و اطلاعات تحویل را بررسی کن.
         </p>
       </div>
 
-      {hasOnlineItems && address && (
+      {hasCheckoutItems && address && (
         <section className="rounded-2xl border border-[#eae9e3] p-4">
           <div className="flex items-center gap-2">
             <CheckCircle2 size={19} className="text-[#123f35]" />
@@ -99,13 +104,32 @@ export default function CheckoutPaymentStep({
       <div className="space-y-3">
         {hasOnlineItems && (
           <section className="rounded-2xl border border-[#dce8d9] bg-[#f8fbf6] p-4">
-            <div className="flex items-center gap-2">
-              <CreditCard size={20} className="text-[#123f35]" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CreditCard size={20} className="text-[#123f35]" />
 
-              <h3 className="font-bold text-[#303b32]">سفارش آنلاین</h3>
+                <h3 className="font-bold text-[#303b32]">سفارش آنلاین</h3>
+              </div>
+
+              {paymentCompleted ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#edf4e9] px-2.5 py-1 text-xs font-medium text-[#365746]">
+                  <CheckCircle2 size={14} />
+                  پرداخت موفق
+                </span>
+              ) : orderNumber ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#fff3df] px-2.5 py-1 text-xs font-medium text-[#8a5a18]">
+                  <Clock3 size={14} />
+                  در انتظار پرداخت
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#f0f0eb] px-2.5 py-1 text-xs font-medium text-[#777970]">
+                  <Clock3 size={14} />
+                  در انتظار ثبت
+                </span>
+              )}
             </div>
 
-            <p className="mt-2 text-sm leading-7 text-[#62675f]">
+            <p className="mt-3 text-sm leading-7 text-[#62675f]">
               سفارش از طریق درگاه آزمایشی پرداخت می‌شود. این مرحله فقط برای تست
               اتصال به سرویس پرداخت است و به درگاه بانکی واقعی متصل نیست.
             </p>
@@ -115,26 +139,54 @@ export default function CheckoutPaymentStep({
                 شماره سفارش ثبت‌شده: {orderNumber}
               </p>
             )}
+
+            {orderNumber && !paymentCompleted && (
+              <p className="mt-2 text-xs leading-6 text-[#8a5a18]">
+                سفارش قبلاً ثبت شده است. در تلاش بعدی، سفارش جدیدی ایجاد نمی‌شود
+                و فقط عملیات پرداخت ادامه پیدا می‌کند.
+              </p>
+            )}
           </section>
         )}
 
         {hasBulkItems && (
           <section className="rounded-2xl border border-[#eadfc9] bg-[#fffaf1] p-4">
-            <div className="flex items-center gap-2">
-              <Package size={20} className="text-[#8a5a18]" />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Package size={20} className="text-[#8a5a18]" />
 
-              <h3 className="font-bold text-[#5f4827]">درخواست خرید عمده</h3>
+                <h3 className="font-bold text-[#5f4827]">درخواست خرید عمده</h3>
+              </div>
+
+              {bulkRequestNumber ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#edf4e9] px-2.5 py-1 text-xs font-medium text-[#365746]">
+                  <CheckCircle2 size={14} />
+                  درخواست ثبت شده
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#fff3df] px-2.5 py-1 text-xs font-medium text-[#8a5a18]">
+                  <Clock3 size={14} />
+                  در انتظار ثبت
+                </span>
+              )}
             </div>
 
-            <p className="mt-2 text-sm leading-7 text-[#76664e]">
-              درخواست عمده جداگانه ثبت می‌شود. پرداخت آن خارج از سایت و پس از
-              هماهنگی با مجموعه بیداکو انجام خواهد شد. امکان ارسال رسید یا شماره
-              پیگیری پرداخت پس از ثبت درخواست وجود دارد.
+            <p className="mt-3 text-sm leading-7 text-[#76664e]">
+              درخواست عمده به‌صورت جداگانه ثبت می‌شود. پرداخت آن خارج از سایت و
+              پس از هماهنگی با مجموعه بیداکو انجام خواهد شد. پس از پرداخت،
+              می‌توانی رسید یا شماره پیگیری را از صفحه جزئیات درخواست ثبت کنی.
             </p>
 
             {bulkRequestNumber && (
               <p className="mt-2 text-xs font-semibold text-[#8a5a18]">
                 شماره درخواست عمده: {bulkRequestNumber}
+              </p>
+            )}
+
+            {bulkRequestNumber && (
+              <p className="mt-2 text-xs leading-6 text-[#76664e]">
+                ثبت درخواست به معنی تأیید پرداخت آن نیست. وضعیت پرداخت از صفحه
+                جزئیات درخواست قابل پیگیری است.
               </p>
             )}
           </section>
@@ -150,7 +202,8 @@ export default function CheckoutPaymentStep({
         />
 
         <span className="text-sm leading-6 text-[#62675f]">
-          اطلاعات سفارش و درخواست خرید عمده را بررسی کرده‌ام و تأیید می‌کنم.
+          اطلاعات سفارش، درخواست خرید عمده و آدرس تحویل را بررسی کرده‌ام و تأیید
+          می‌کنم.
         </span>
       </label>
 

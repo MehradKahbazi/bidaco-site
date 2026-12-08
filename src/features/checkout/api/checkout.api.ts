@@ -2,17 +2,37 @@ import { clientApi } from "@/lib/api/client";
 import type { ApiResponse } from "@/lib/api/types";
 
 /**
+ * Represents a shipping method available during checkout.
+ */
+export interface CheckoutShippingMethod {
+  /** Database identifier of the shipping method. */
+  id: number;
+
+  /** Display name of the shipping method. */
+  name: string;
+
+  /** Current shipping price returned by the backend. */
+  price: string;
+}
+
+/**
  * Payload used to create an online order from the customer's cart.
  */
 export interface CreateCheckoutOrderPayload {
+  /** Client-generated UUID identifying this logical checkout attempt. */
+  idempotencyKey: string;
+
+  /** SHA-256 fingerprint of the online-eligible cart lines. */
+  cartFingerprint: string;
+
   /** Identifier of the customer's saved delivery address. */
   addressId: number;
 
+  /** Identifier of the selected shipping method. */
+  shippingMethodId: number;
+
   /** Optional note submitted with the order. */
   customerNote?: string;
-
-  /** Stable UUID identifying this logical checkout attempt. */
-  idempotencyKey: string;
 }
 
 /**
@@ -82,10 +102,35 @@ export interface CheckoutPaymentResult {
 }
 
 /**
+ * Retrieves active shipping methods available during checkout.
+ *
+ * @returns Active shipping methods with their current prices.
+ * @throws Error When the backend rejects the request.
+ */
+export async function getCheckoutShippingMethods(): Promise<
+  CheckoutShippingMethod[]
+> {
+  const response = await clientApi<ApiResponse<CheckoutShippingMethod[]>>(
+    "/orders/shipping-methods",
+    {
+      method: "GET",
+    },
+  );
+
+  return response.data;
+}
+
+/**
  * Creates an online order from eligible items in the customer's cart.
  *
- * @param payload Delivery address, optional note, and idempotency key.
- * @returns Created order or existing order for the same key.
+ * @param payload - Idempotency data, delivery address, shipping method,
+ * and optional customer note.
+ * @returns The created order.
+ * @throws Error When the backend rejects the order creation request.
+ *
+ * @remarks
+ * The backend recalculates the cart fingerprint and shipping price.
+ * Client-provided prices are never trusted.
  */
 export async function createCheckoutOrder(
   payload: CreateCheckoutOrderPayload,
@@ -99,12 +144,13 @@ export async function createCheckoutOrder(
 }
 
 /**
- * Creates a bulk order request from selected cart items.
+ * Creates a bulk order request from the selected cart items.
  *
- * @param items Variant identifiers and exact cart quantities.
- * @param customerNote Optional customer note.
- * @param idempotencyKey Stable UUID for this checkout operation.
- * @returns Created request or existing request for the same key.
+ * @param items - Variant identifiers and their exact cart quantities.
+ * @param customerNote - Optional note submitted with the request.
+ * @param idempotencyKey - UUID identifying this logical bulk request attempt.
+ * @returns The created bulk order request.
+ * @throws Error When the backend rejects the bulk request.
  */
 export async function createCheckoutBulkRequest(
   items: Array<{
@@ -130,14 +176,14 @@ export async function createCheckoutBulkRequest(
 }
 
 /**
- * Processes a test gateway payment for an existing order.
+ * Processes a test gateway payment for a newly created order.
  *
- * @param orderId Identifier of the order to pay.
+ * @param orderId - Identifier of the order to pay.
  * @returns Payment information returned by the backend.
+ * @throws Error When payment processing fails or test mode is disabled.
  *
  * @remarks
- * The backend already prevents duplicate successful payments for an order.
- * Test mode must be enabled through PAYMENT_TEST_MODE.
+ * The request is sent through the same-origin Storefront BFF route.
  */
 export async function processCheckoutTestPayment(
   orderId: number,

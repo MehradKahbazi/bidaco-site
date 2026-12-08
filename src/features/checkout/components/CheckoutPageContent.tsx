@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, ShoppingBag, Package } from "lucide-react";
 
 import CheckoutAddressStep from "@/features/checkout/components/CheckoutAddressStep";
 import CheckoutOrderSummary from "@/features/checkout/components/CheckoutOrderSummary";
 import CheckoutPaymentStep from "@/features/checkout/components/CheckoutPaymentStep";
+import CheckoutShippingStep from "@/features/checkout/components/CheckoutShippingStep";
 import CheckoutStepper from "@/features/checkout/components/CheckoutStepper";
 import CheckoutSuccess from "@/features/checkout/components/CheckoutSuccess";
 
@@ -14,11 +15,35 @@ import { useCheckout } from "@/features/checkout/hooks/useCheckout";
 /**
  * Renders the complete checkout experience.
  *
- * @returns Checkout page content, including its steps and completion state.
+ * @returns Checkout page content, including purchase mode selection,
+ * address, shipping, review, submission, recovery, and completion states.
+ *
+ * @remarks
+ * The customer can choose between the default split checkout mode and
+ * an all-bulk request when at least one cart line exceeds its online
+ * purchase quantity limit.
+ *
+ * Online order creation, bulk request registration, and online payment
+ * are independent operations with separately tracked completion states.
+ * A persisted submission can be resumed without requiring the cart and
+ * address queries to succeed again.
  */
 export default function CheckoutPageContent() {
   const router = useRouter();
   const checkout = useCheckout();
+
+  /**
+   * Determines whether a previous checkout submission can be resumed.
+   *
+   * @returns True when a submission snapshot is available.
+   */
+  const canResumeSubmission = Boolean(checkout.submission);
+
+  /**
+   * Prevents changing the purchase mode after submission has started.
+   */
+  const isPurchaseModeLocked =
+    Boolean(checkout.submission) || checkout.isSubmitting;
 
   /**
    * Handles checkout submission without exposing an unhandled rejected promise.
@@ -34,12 +59,57 @@ export default function CheckoutPageContent() {
   }
 
   /**
-   * Leaves the completed checkout and returns the customer to the storefront.
+   * Clears the previous checkout session and returns to the storefront.
    *
    * @returns Nothing.
    */
   function handleRestart(): void {
+    checkout.resetCheckout();
     router.push("/");
+  }
+
+  /**
+   * Determines which operation should be retried next.
+   *
+   * @returns The appropriate submission button label.
+   */
+  function getSubmitLabel(): string {
+    const submission = checkout.submission;
+
+    const bulkRequestPending =
+      checkout.effectiveHasBulkItems && !submission?.bulkRequest;
+
+    const paymentPending =
+      checkout.effectiveHasOnlineItems &&
+      Boolean(submission?.order) &&
+      !submission?.paymentCompleted;
+
+    if (bulkRequestPending && submission?.order) {
+      return "تلاش مجدد ثبت درخواست عمده";
+    }
+
+    if (paymentPending && !bulkRequestPending) {
+      return "تلاش مجدد پرداخت";
+    }
+
+    if (bulkRequestPending && !checkout.effectiveHasOnlineItems) {
+      return "ثبت درخواست خرید عمده";
+    }
+
+    return "ثبت سفارش و ادامه پرداخت";
+  }
+
+  if (checkout.isRestoring) {
+    return (
+      <main
+        dir="rtl"
+        className="flex min-h-[60vh] items-center justify-center bg-[#fffefb] px-4"
+      >
+        <p className="text-sm text-[#777970]">
+          در حال بازیابی فرایند تسویه‌حساب...
+        </p>
+      </main>
+    );
   }
 
   if (checkout.isComplete && checkout.submission) {
@@ -51,7 +121,10 @@ export default function CheckoutPageContent() {
     );
   }
 
-  if (checkout.isCartLoading || checkout.isAddressesLoading) {
+  if (
+    !canResumeSubmission &&
+    (checkout.isCartLoading || checkout.isAddressesLoading)
+  ) {
     return (
       <main
         dir="rtl"
@@ -64,7 +137,7 @@ export default function CheckoutPageContent() {
     );
   }
 
-  if (checkout.cartError || checkout.addressesError) {
+  if (!canResumeSubmission && (checkout.cartError || checkout.addressesError)) {
     return (
       <main
         dir="rtl"
@@ -78,7 +151,7 @@ export default function CheckoutPageContent() {
           <button
             type="button"
             onClick={() => void checkout.refreshCheckoutData()}
-            className="mt-5 min-h-11 rounded-xl bg-[#123f35] px-5 text-sm font-semibold text-white"
+            className="mt-5 min-h-11 rounded-xl bg-[#123f35] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1b5548]"
           >
             تلاش مجدد
           </button>
@@ -87,7 +160,7 @@ export default function CheckoutPageContent() {
     );
   }
 
-  if (checkout.cartItems.length === 0 && !checkout.submission?.cartSnapshot) {
+  if (checkout.effectiveItems.length === 0) {
     return (
       <main
         dir="rtl"
@@ -105,7 +178,7 @@ export default function CheckoutPageContent() {
           <button
             type="button"
             onClick={handleRestart}
-            className="mt-5 min-h-11 rounded-xl bg-[#123f35] px-5 text-sm font-semibold text-white"
+            className="mt-5 min-h-11 rounded-xl bg-[#123f35] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1b5548]"
           >
             بازگشت به فروشگاه
           </button>
@@ -121,10 +194,95 @@ export default function CheckoutPageContent() {
           <h1 className="text-2xl font-bold text-[#123f35]">تکمیل سفارش</h1>
 
           <p className="mt-2 text-sm leading-6 text-[#777970]">
-            اطلاعات را بررسی کن تا سفارش آنلاین یا درخواست خرید عمده خود را
-            نهایی کنی.
+            روش خرید موردنظرت را انتخاب کن و اطلاعات لازم را برای نهایی‌کردن
+            سفارش ثبت کن.
           </p>
         </div>
+
+        {/* Purchase mode selection */}
+        <section
+          aria-labelledby="checkout-purchase-mode-title"
+          className="mb-8 rounded-2xl border border-[#eae9e3] bg-white p-4 sm:p-6"
+        >
+          <div className="mb-5">
+            <h2
+              id="checkout-purchase-mode-title"
+              className="text-base font-bold text-[#123f35]"
+            >
+              روش خرید
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-[#777970]">
+              می‌توانی اقلام واجد شرایط را به‌صورت آنلاین و سایر اقلام را
+              به‌صورت درخواست عمده ثبت کنی؛ یا کل سبد را به درخواست خرید عمده
+              تبدیل کنی.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              disabled={isPurchaseModeLocked}
+              aria-pressed={checkout.purchaseMode === "SPLIT"}
+              onClick={() => checkout.selectPurchaseMode("SPLIT")}
+              className={`flex min-h-28 items-start gap-3 rounded-xl border p-4 text-right transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                checkout.purchaseMode === "SPLIT"
+                  ? "border-[#123f35] bg-[#edf4e9]"
+                  : "border-[#eae9e3] bg-white hover:border-[#9ba99d]"
+              }`}
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#123f35]">
+                <ShoppingBag size={21} />
+              </span>
+
+              <span className="min-w-0">
+                <span className="block text-sm font-bold text-[#123f35]">
+                  خرید ترکیبی (SPLIT)
+                </span>
+
+                <span className="mt-2 block text-xs leading-6 text-[#777970]">
+                  اقلام زیر سقف خرید آنلاین، سفارش آنلاین می‌شوند و اقلام بیشتر
+                  از سقف، درخواست خرید عمده خواهند بود.
+                </span>
+              </span>
+            </button>
+
+            {checkout.hasBulkEligibleItems && (
+              <button
+                type="button"
+                disabled={isPurchaseModeLocked}
+                aria-pressed={checkout.purchaseMode === "ALL_BULK"}
+                onClick={() => checkout.selectPurchaseMode("ALL_BULK")}
+                className={`flex min-h-28 items-start gap-3 rounded-xl border p-4 text-right transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                  checkout.purchaseMode === "ALL_BULK"
+                    ? "border-[#123f35] bg-[#edf4e9]"
+                    : "border-[#eae9e3] bg-white hover:border-[#9ba99d]"
+                }`}
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#123f35]">
+                  <Package size={21} />
+                </span>
+
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-[#123f35]">
+                    خرید عمده کل سبد (ALL_BULK)
+                  </span>
+
+                  <span className="mt-2 block text-xs leading-6 text-[#777970]">
+                    تمام اقلام سبد به‌صورت یک درخواست خرید عمده ثبت می‌شوند و
+                    پرداخت آن خارج از سایت انجام خواهد شد.
+                  </span>
+                </span>
+              </button>
+            )}
+          </div>
+
+          {isPurchaseModeLocked && (
+            <p className="mt-4 text-xs leading-6 text-[#777970]">
+              پس از شروع ثبت سفارش، امکان تغییر روش خرید وجود ندارد.
+            </p>
+          )}
+        </section>
 
         <div className="mb-8 rounded-2xl border border-[#eae9e3] bg-white px-3 py-5 sm:px-8 sm:py-6">
           <CheckoutStepper
@@ -156,7 +314,53 @@ export default function CheckoutPageContent() {
             )}
 
             {checkout.currentStep === 2 && (
+              <>
+                {checkout.shippingMethodsError && (
+                  <div className="mb-5 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm leading-6 text-red-700">
+                      دریافت روش‌های ارسال با خطا مواجه شد. برای ادامه دوباره
+                      تلاش کن.
+                    </p>
+
+                    <button
+                      type="button"
+                      disabled={checkout.isShippingMethodsLoading}
+                      onClick={() => void checkout.refreshCheckoutData()}
+                      className="min-h-10 shrink-0 rounded-lg bg-[#123f35] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {checkout.isShippingMethodsLoading
+                        ? "در حال دریافت..."
+                        : "تلاش مجدد"}
+                    </button>
+                  </div>
+                )}
+
+                <CheckoutShippingStep
+                  methods={checkout.shippingMethods}
+                  value={checkout.selectedShippingMethodId}
+                  isLoading={checkout.isShippingMethodsLoading}
+                  requiresShipping={checkout.requiresShipping}
+                  error={
+                    checkout.shippingMethodsError
+                      ? "دریافت روش‌های ارسال با خطا مواجه شد. لطفاً دوباره تلاش کن."
+                      : null
+                  }
+                  onChange={checkout.selectShippingMethod}
+                  onBack={() => checkout.goToStep(1)}
+                  onContinue={checkout.continueFromShipping}
+                />
+              </>
+            )}
+
+            {checkout.currentStep === 3 && (
               <CheckoutPaymentStep
+                key={[
+                  checkout.selectedAddressId ?? "no-address",
+                  checkout.selectedShippingMethodId ?? "no-shipping",
+                  checkout.purchaseMode,
+                  checkout.submission?.order?.id ?? "no-order",
+                  checkout.submission?.bulkRequest?.id ?? "no-bulk",
+                ].join(":")}
                 address={checkout.selectedAddress}
                 hasOnlineItems={checkout.effectiveHasOnlineItems}
                 hasBulkItems={checkout.effectiveHasBulkItems}
@@ -164,14 +368,12 @@ export default function CheckoutPageContent() {
                 bulkRequestNumber={
                   checkout.submission?.bulkRequest?.requestNumber ?? null
                 }
-                submitLabel={
-                  checkout.submission?.order &&
-                  !checkout.submission.paymentCompleted
-                    ? "تلاش مجدد پرداخت"
-                    : "ثبت سفارش و ادامه پرداخت"
+                paymentCompleted={
+                  checkout.submission?.paymentCompleted ?? false
                 }
+                submitLabel={getSubmitLabel()}
                 isSubmitting={checkout.isSubmitting}
-                onBack={() => checkout.goToStep(1)}
+                onBack={() => checkout.goToStep(2)}
                 onSubmit={handleSubmit}
               />
             )}
@@ -179,7 +381,8 @@ export default function CheckoutPageContent() {
 
           <div className="space-y-4 lg:sticky lg:top-5">
             <CheckoutOrderSummary
-              items={checkout.submission?.cartSnapshot ?? checkout.cartItems}
+              items={checkout.effectiveItems}
+              shippingMethod={checkout.selectedShippingMethod}
             />
 
             <div className="flex items-start gap-3 rounded-2xl bg-[#edf4e9] p-4">
@@ -189,9 +392,9 @@ export default function CheckoutPageContent() {
               />
 
               <p className="text-xs leading-6 text-[#4f6353]">
-                پرداخت آنلاین در این مرحله آزمایشی است. مبلغ درخواست خرید عمده
-                خارج از سایت پرداخت می‌شود و رسید آن از بخش جزئیات درخواست قابل
-                ثبت خواهد بود.
+                پرداخت آنلاین سفارش از طریق درگاه انجام می‌شود. مبلغ درخواست
+                خرید عمده خارج از سایت پرداخت خواهد شد و اطلاعات پرداخت آن از
+                صفحه پیگیری درخواست قابل ثبت است.
               </p>
             </div>
           </div>
