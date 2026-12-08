@@ -306,7 +306,6 @@ export default function CheckoutPageContent() {
               <CheckoutAddressStep
                 addresses={checkout.addresses}
                 selectedAddressId={checkout.selectedAddressId}
-                requiresAddress={checkout.requiresAddress}
                 isLoading={checkout.isAddressesLoading}
                 onChange={checkout.selectAddress}
                 onContinue={checkout.continueFromAddress}
@@ -339,7 +338,6 @@ export default function CheckoutPageContent() {
                   methods={checkout.shippingMethods}
                   value={checkout.selectedShippingMethodId}
                   isLoading={checkout.isShippingMethodsLoading}
-                  requiresShipping={checkout.requiresShipping}
                   error={
                     checkout.shippingMethodsError
                       ? "دریافت روش‌های ارسال با خطا مواجه شد. لطفاً دوباره تلاش کن."

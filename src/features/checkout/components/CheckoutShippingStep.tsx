@@ -17,9 +17,6 @@ interface CheckoutShippingStepProps {
   /** Indicates whether shipping methods are being loaded. */
   isLoading: boolean;
 
-  /** Indicates whether the customer has online-order items. */
-  requiresShipping: boolean;
-
   /** Error returned while retrieving shipping methods. */
   error: string | null;
 
@@ -52,18 +49,19 @@ function formatPrice(price: string): string {
  * @returns Shipping selection interface.
  *
  * @remarks
- * Shipping prices are displayed directly from the backend response.
- * The selected method identifier is submitted to the backend, where its
- * current price is loaded and validated again.
+ * Selecting a shipping method is mandatory for both SPLIT and ALL_BULK.
  *
- * Bulk-only checkout does not require a shipping method because no online
- * order is created in that flow.
+ * The selected method identifier is submitted to the backend, where its
+ * current availability and price are validated again.
+ *
+ * In SPLIT mode, shipping cost is charged only to the online order.
+ * In ALL_BULK mode, shipping coordination and payment take place
+ * outside the online checkout payment flow.
  */
 export default function CheckoutShippingStep({
   methods,
   value,
   isLoading,
-  requiresShipping,
   error,
   onChange,
   onBack,
@@ -71,31 +69,20 @@ export default function CheckoutShippingStep({
 }: CheckoutShippingStepProps) {
   const selectedMethodExists = methods.some((method) => method.id === value);
 
-  const canContinue = !requiresShipping || (!isLoading && selectedMethodExists);
+  const canContinue = !isLoading && !error && selectedMethodExists;
 
   return (
     <div className="space-y-5">
       <div>
         <h2 className="text-lg font-bold text-[#123f35]">روش ارسال سفارش</h2>
 
-        <p className="mt-1 text-sm leading-6 text-[#777970]">
-          روش مناسب برای دریافت سفارش آنلاین را انتخاب کن.
+        <p className="mt-1 text-sm leading-7 text-[#777970]">
+          روش ارسال موردنظر را انتخاب کن. این انتخاب برای سفارش آنلاین یا
+          هماهنگی درخواست خرید عمده ثبت خواهد شد.
         </p>
       </div>
 
-      {!requiresShipping ? (
-        <div className="rounded-2xl border border-[#dce8d9] bg-[#edf4e9] p-4">
-          <div className="flex items-center gap-2 font-semibold text-[#123f35]">
-            <Truck size={19} />
-            ارسال در این مرحله لازم نیست
-          </div>
-
-          <p className="mt-2 text-sm leading-7 text-[#4f6353]">
-            تمام اقلام سبد خرید به‌صورت درخواست خرید عمده ثبت می‌شوند. هماهنگی
-            روش و هزینه ارسال پس از بررسی درخواست انجام خواهد شد.
-          </p>
-        </div>
-      ) : isLoading ? (
+      {isLoading ? (
         <div className="rounded-2xl border border-[#eae9e3] px-4 py-8 text-center text-sm text-[#777970]">
           در حال دریافت روش‌های ارسال...
         </div>
@@ -109,11 +96,11 @@ export default function CheckoutShippingStep({
       ) : methods.length === 0 ? (
         <div className="rounded-2xl border border-[#eadfc9] bg-[#fffaf1] p-4">
           <p className="font-semibold text-[#765522]">
-            در حال حاضر روش ارسالی برای سفارش آنلاین تعریف نشده است.
+            در حال حاضر روش ارسالی برای سفارش تعریف نشده است.
           </p>
 
           <p className="mt-2 text-sm leading-7 text-[#76664e]">
-            برای ادامه سفارش آنلاین، ابتدا باید حداقل یک روش ارسال فعال توسط
+            برای ادامه فرایند خرید، ابتدا باید حداقل یک روش ارسال فعال توسط
             مدیریت فروشگاه تعریف شود.
           </p>
         </div>

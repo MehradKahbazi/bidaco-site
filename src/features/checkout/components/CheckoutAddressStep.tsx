@@ -12,9 +12,6 @@ type CheckoutAddressStepProps = {
   /** Identifier of the currently selected address. */
   selectedAddressId: number | null;
 
-  /** Determines whether an online order requires a delivery address. */
-  requiresAddress: boolean;
-
   /** Indicates whether saved addresses are being loaded. */
   isLoading: boolean;
 
@@ -27,19 +24,19 @@ type CheckoutAddressStepProps = {
 
 /**
  * Displays saved addresses and allows the customer to select a delivery
- * address for the online order.
+ * address for the checkout process.
  *
  * @param props - Address selection component properties.
  * @returns The address selection step.
  *
  * @remarks
- * Bulk-only checkout does not require a delivery address at this stage.
- * Online orders must use an address previously saved to the customer account.
+ * Selecting a saved address is mandatory for both SPLIT and ALL_BULK modes.
+ * The selected address is associated with the online order and/or bulk
+ * request according to the selected purchase mode.
  */
 export default function CheckoutAddressStep({
   addresses,
   selectedAddressId,
-  requiresAddress,
   isLoading,
   onChange,
   onContinue,
@@ -48,44 +45,14 @@ export default function CheckoutAddressStep({
     (address) => address.id === selectedAddressId,
   );
 
-  if (!requiresAddress) {
-    return (
-      <div className="space-y-5">
-        <div>
-          <h2 className="text-lg font-bold text-[#123f35]">
-            ثبت درخواست خرید عمده
-          </h2>
-
-          <p className="mt-2 text-sm leading-7 text-[#777970]">
-            تمام اقلام سبد خرید از نوع خرید عمده هستند. برای ثبت درخواست عمده در
-            این مرحله نیازی به انتخاب آدرس تحویل نیست.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#dce8d9] bg-[#edf4e9] p-4 text-sm leading-7 text-[#365746]">
-          پس از ثبت درخواست، هماهنگی و پرداخت آن خارج از سایت انجام می‌شود.
-        </div>
-
-        <div className="flex justify-end border-t border-[#eae9e3] pt-5">
-          <button
-            type="button"
-            onClick={onContinue}
-            className="min-h-12 w-full rounded-xl bg-[#123f35] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1b5548] sm:w-auto"
-          >
-            ادامه و بررسی درخواست
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-5">
       <div>
         <h2 className="text-lg font-bold text-[#123f35]">آدرس تحویل سفارش</h2>
 
-        <p className="mt-1 text-sm leading-6 text-[#777970]">
-          یکی از آدرس‌های ذخیره‌شده خود را برای تحویل سفارش آنلاین انتخاب کن.
+        <p className="mt-1 text-sm leading-7 text-[#777970]">
+          آدرس موردنظر را برای ثبت سفارش یا درخواست خرید عمده انتخاب کن. این
+          آدرس برای هماهنگی تحویل اقلام استفاده خواهد شد.
         </p>
       </div>
 
@@ -96,8 +63,8 @@ export default function CheckoutAddressStep({
       ) : addresses.length === 0 ? (
         <div className="space-y-4 rounded-xl border border-[#eae9e3] p-5 text-center">
           <p className="text-sm leading-7 text-[#777970]">
-            هنوز آدرسی ثبت نکرده‌ای. برای ادامه سفارش آنلاین ابتدا یک آدرس ذخیره
-            کن.
+            هنوز آدرسی ثبت نکرده‌ای. برای ادامه فرایند خرید ابتدا باید یک آدرس
+            ذخیره کنی.
           </p>
 
           <Link
@@ -163,8 +130,8 @@ export default function CheckoutAddressStep({
 
       {selectedAddress && (
         <div className="rounded-xl bg-[#f8f8f4] p-3 text-xs leading-6 text-[#62675f]">
-          آدرس انتخاب‌شده برای سفارش آنلاین استفاده می‌شود. آیتم‌های عمده
-          به‌صورت درخواست جداگانه ثبت خواهند شد.
+          این آدرس برای ثبت اطلاعات تحویل سفارش و درخواست خرید عمده استفاده
+          خواهد شد.
         </div>
       )}
 
@@ -175,7 +142,7 @@ export default function CheckoutAddressStep({
           onClick={onContinue}
           className="min-h-12 w-full rounded-xl bg-[#123f35] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
         >
-          ادامه و بررسی سفارش
+          ادامه و انتخاب روش ارسال
         </button>
       </div>
     </div>

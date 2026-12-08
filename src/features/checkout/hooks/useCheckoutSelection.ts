@@ -5,8 +5,10 @@ import { useCallback, useMemo } from "react";
 import { resolveCheckoutAddress } from "@/features/checkout/utils/checkout.utils";
 
 import type { CartItem } from "@/features/cart/api/cart.api";
-import type { CheckoutSession } from "@/features/checkout/types/checkout-session.types";
-import type { CheckoutPurchaseMode } from "@/features/checkout/types/checkout-session.types";
+import type {
+  CheckoutPurchaseMode,
+  CheckoutSession,
+} from "@/features/checkout/types/checkout-session.types";
 import type { UserAddress } from "@/features/account/types/address.types";
 import type { CheckoutShippingMethod } from "@/features/checkout/api/checkout.api";
 
@@ -34,6 +36,25 @@ interface UseCheckoutSelectionProps {
 
   /** Updates the shared checkout error state. */
   setError: (error: string | null) => void;
+}
+
+/**
+ * Determines whether checkout submission has started.
+ *
+ * @param session - Current checkout session.
+ * @returns True when an idempotency key or submission snapshot exists.
+ *
+ * @remarks
+ * Submission is considered started as soon as its idempotency keys
+ * or submission snapshot are persisted. This also covers ALL_BULK,
+ * where no online order is created.
+ */
+function hasStartedSubmission(session: CheckoutSession): boolean {
+  return Boolean(
+    session.orderIdempotencyKey ||
+    session.bulkRequestIdempotencyKey ||
+    session.submission,
+  );
 }
 
 /**
@@ -94,11 +115,7 @@ export function useCheckoutSelection({
     (purchaseMode: CheckoutPurchaseMode) => {
       const currentSession = sessionRef.current;
 
-      if (
-        currentSession.orderIdempotencyKey ||
-        currentSession.bulkRequestIdempotencyKey ||
-        currentSession.submission
-      ) {
+      if (hasStartedSubmission(currentSession)) {
         return;
       }
 
@@ -130,10 +147,7 @@ export function useCheckoutSelection({
     (addressId: number) => {
       const currentSession = sessionRef.current;
 
-      if (
-        currentSession.orderIdempotencyKey ||
-        currentSession.submission?.order
-      ) {
+      if (hasStartedSubmission(currentSession)) {
         return;
       }
 
@@ -142,6 +156,10 @@ export function useCheckoutSelection({
       );
 
       if (!addressExists) {
+        return;
+      }
+
+      if (currentSession.selectedAddressId === addressId) {
         return;
       }
 
@@ -156,7 +174,7 @@ export function useCheckoutSelection({
   );
 
   /**
-   * Selects a shipping method for the online order.
+   * Selects a shipping method for checkout.
    *
    * @param shippingMethodId - Selected shipping method identifier.
    */
@@ -164,10 +182,7 @@ export function useCheckoutSelection({
     (shippingMethodId: number) => {
       const currentSession = sessionRef.current;
 
-      if (
-        currentSession.orderIdempotencyKey ||
-        currentSession.submission?.order
-      ) {
+      if (hasStartedSubmission(currentSession)) {
         return;
       }
 
@@ -176,6 +191,10 @@ export function useCheckoutSelection({
       );
 
       if (!methodExists) {
+        return;
+      }
+
+      if (currentSession.selectedShippingMethodId === shippingMethodId) {
         return;
       }
 
@@ -198,11 +217,11 @@ export function useCheckoutSelection({
     (note: string) => {
       const currentSession = sessionRef.current;
 
-      if (
-        currentSession.orderIdempotencyKey ||
-        currentSession.bulkRequestIdempotencyKey ||
-        currentSession.submission
-      ) {
+      if (hasStartedSubmission(currentSession)) {
+        return;
+      }
+
+      if (currentSession.customerNote === note) {
         return;
       }
 
