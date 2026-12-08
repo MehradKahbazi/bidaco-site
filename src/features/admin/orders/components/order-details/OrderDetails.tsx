@@ -199,7 +199,7 @@ export default function OrderDetails({ orderId }: OrderDetailsProps) {
 
           <OrderCustomerSection customer={order.user} onCopyText={copyText} />
 
-          <OrderPaymentSection order={order} />
+          <OrderPaymentSection orderId={order.id} order={order} />
 
           <OrderNote note={order.note} />
         </div>
