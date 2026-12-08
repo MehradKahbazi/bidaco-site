@@ -382,6 +382,7 @@ export default function CheckoutPageContent() {
           <div className="space-y-4 lg:sticky lg:top-5">
             <CheckoutOrderSummary
               items={checkout.effectiveItems}
+              purchaseMode={checkout.purchaseMode}
               shippingMethod={checkout.selectedShippingMethod}
             />
 

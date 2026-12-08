@@ -143,12 +143,20 @@ export function useCheckout() {
   const hasCartItems = effectiveItems.length > 0;
 
   /**
+   * Determines which delivery information is required by this checkout.
+   */
+  const requiresAddress = hasOnlineItems;
+  const requiresShipping = hasOnlineItems;
+
+  /**
    * Manages checkout step transitions.
    */
   const checkoutNavigation = useCheckoutNavigation({
     sessionRef,
     commitSession,
     shippingMethods,
+    requiresAddress,
+    requiresShipping,
     setError,
   });
 
@@ -220,8 +228,8 @@ export function useCheckout() {
     hasBulkItems,
     hasCartItems,
 
-    requiresAddress: hasOnlineItems,
-    requiresShipping: hasOnlineItems,
+    requiresAddress,
+    requiresShipping,
 
     customerNote: session.customerNote,
 

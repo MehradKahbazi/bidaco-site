@@ -19,6 +19,12 @@ interface UseCheckoutNavigationProps {
   /** Available shipping methods. */
   shippingMethods: CheckoutShippingMethod[];
 
+  /** Determines whether an online order requires a delivery address. */
+  requiresAddress: boolean;
+
+  /** Determines whether an online order requires a shipping method. */
+  requiresShipping: boolean;
+
   /** Updates the shared checkout error state. */
   setError: (error: string | null) => void;
 }
@@ -75,8 +81,10 @@ function hasValidShippingMethod(
  * @returns Checkout navigation actions.
  *
  * @remarks
- * Delivery address and shipping method are required for both online
- * orders and bulk purchase requests.
+ * Delivery address and shipping method are required only when the
+ * checkout contains online-order items.
+ *
+ * Bulk-only checkout can proceed without selecting either option.
  *
  * Navigation is locked after an order or bulk request submission starts
  * to prevent changing checkout information during submission recovery.
@@ -85,6 +93,8 @@ export function useCheckoutNavigation({
   sessionRef,
   commitSession,
   shippingMethods,
+  requiresAddress,
+  requiresShipping,
   setError,
 }: UseCheckoutNavigationProps) {
   /**
@@ -101,14 +111,16 @@ export function useCheckoutNavigation({
         return;
       }
 
-      if (nextStep === 2 || nextStep === 3) {
-        if (!hasSelectedAddress(currentSession)) {
-          setError("Please select a delivery address.");
-          return;
-        }
+      if (
+        requiresAddress &&
+        (nextStep === 2 || nextStep === 3) &&
+        !hasSelectedAddress(currentSession)
+      ) {
+        setError("Please select a delivery address.");
+        return;
       }
 
-      if (nextStep === 3) {
+      if (nextStep === 3 && requiresShipping) {
         if (!currentSession.selectedShippingMethodId) {
           setError("Please select a shipping method.");
           return;
@@ -127,7 +139,14 @@ export function useCheckoutNavigation({
         currentStep: nextStep,
       });
     },
-    [commitSession, sessionRef, setError, shippingMethods],
+    [
+      commitSession,
+      requiresAddress,
+      requiresShipping,
+      sessionRef,
+      setError,
+      shippingMethods,
+    ],
   );
 
   /**
@@ -142,7 +161,7 @@ export function useCheckoutNavigation({
       return;
     }
 
-    if (!hasSelectedAddress(currentSession)) {
+    if (requiresAddress && !hasSelectedAddress(currentSession)) {
       setError("Please select a delivery address.");
       return;
     }
@@ -153,7 +172,7 @@ export function useCheckoutNavigation({
       ...currentSession,
       currentStep: 2,
     });
-  }, [commitSession, sessionRef, setError]);
+  }, [commitSession, requiresAddress, sessionRef, setError]);
 
   /**
    * Continues from the shipping step to the review step.
@@ -167,19 +186,21 @@ export function useCheckoutNavigation({
       return;
     }
 
-    if (!hasSelectedAddress(currentSession)) {
+    if (requiresAddress && !hasSelectedAddress(currentSession)) {
       setError("Please select a delivery address.");
       return;
     }
 
-    if (!currentSession.selectedShippingMethodId) {
-      setError("Please select a shipping method.");
-      return;
-    }
+    if (requiresShipping) {
+      if (!currentSession.selectedShippingMethodId) {
+        setError("Please select a shipping method.");
+        return;
+      }
 
-    if (!hasValidShippingMethod(currentSession, shippingMethods)) {
-      setError("The selected shipping method is no longer available.");
-      return;
+      if (!hasValidShippingMethod(currentSession, shippingMethods)) {
+        setError("The selected shipping method is no longer available.");
+        return;
+      }
     }
 
     setError(null);
@@ -188,7 +209,14 @@ export function useCheckoutNavigation({
       ...currentSession,
       currentStep: 3,
     });
-  }, [commitSession, sessionRef, setError, shippingMethods]);
+  }, [
+    commitSession,
+    requiresAddress,
+    requiresShipping,
+    sessionRef,
+    setError,
+    shippingMethods,
+  ]);
 
   return {
     goToStep,

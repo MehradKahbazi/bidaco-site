@@ -1,5 +1,6 @@
 import type { CartItem } from "@/features/cart/api/cart.api";
 import type { CheckoutShippingMethod } from "@/features/checkout/api/checkout.api";
+import type { CheckoutPurchaseMode } from "@/features/checkout/types/checkout-session.types";
 
 /**
  * Props accepted by the checkout order summary.
@@ -7,6 +8,9 @@ import type { CheckoutShippingMethod } from "@/features/checkout/api/checkout.ap
 type CheckoutOrderSummaryProps = {
   /** Cart items captured for the current checkout session. */
   items: CartItem[];
+
+  /** Selected checkout purchase mode. */
+  purchaseMode: CheckoutPurchaseMode;
 
   /** Selected shipping method, when an online order exists. */
   shippingMethod: CheckoutShippingMethod | null;
@@ -86,23 +90,33 @@ function getShippingAmount(
  *
  * @remarks
  * Shipping is charged only for the online order.
- * Bulk request items are displayed separately because their payment and
- * shipping coordination take place outside the online checkout payment.
+ * In ALL_BULK mode, every cart item is displayed as a bulk request item.
  *
  * Cart line totals are taken from the cart API response rather than
  * recalculated using the current variant price.
  */
 export default function CheckoutOrderSummary({
   items,
+  purchaseMode,
   shippingMethod,
 }: CheckoutOrderSummaryProps) {
-  const onlineItems = items.filter(
-    (item) => item.quantity <= item.variant.maxOnlineOrderQuantity,
-  );
+  /**
+   * ALL_BULK explicitly moves every item into the bulk request,
+   * regardless of its individual online purchase limit.
+   */
+  const onlineItems =
+    purchaseMode === "ALL_BULK"
+      ? []
+      : items.filter(
+          (item) => item.quantity <= item.variant.maxOnlineOrderQuantity,
+        );
 
-  const bulkItems = items.filter(
-    (item) => item.quantity > item.variant.maxOnlineOrderQuantity,
-  );
+  const bulkItems =
+    purchaseMode === "ALL_BULK"
+      ? items
+      : items.filter(
+          (item) => item.quantity > item.variant.maxOnlineOrderQuantity,
+        );
 
   const onlineSubtotal = calculateSubtotal(onlineItems);
   const bulkSubtotal = calculateSubtotal(bulkItems);
@@ -128,7 +142,9 @@ export default function CheckoutOrderSummary({
 
       <div className="space-y-4 p-4">
         {items.map((item) => {
-          const isBulk = item.quantity > item.variant.maxOnlineOrderQuantity;
+          const isBulk =
+            purchaseMode === "ALL_BULK" ||
+            item.quantity > item.variant.maxOnlineOrderQuantity;
 
           return (
             <div
@@ -168,24 +184,16 @@ export default function CheckoutOrderSummary({
       </div>
 
       <div className="space-y-3 border-t border-[#eae9e3] bg-[#fdfdfa] p-4 text-sm">
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[#777970]">جمع سفارش آنلاین</span>
-
-          <span className="font-medium text-[#303b32]">
-            {formatPrice(onlineSubtotal)}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[#777970]">جمع درخواست عمده</span>
-
-          <span className="font-medium text-[#303b32]">
-            {formatPrice(bulkSubtotal)}
-          </span>
-        </div>
-
         {onlineItems.length > 0 && (
           <>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[#777970]">جمع سفارش آنلاین</span>
+
+              <span className="font-medium text-[#303b32]">
+                {formatPrice(onlineSubtotal)}
+              </span>
+            </div>
+
             <div className="flex items-center justify-between gap-3">
               <span className="text-[#777970]">روش ارسال</span>
 
@@ -216,6 +224,16 @@ export default function CheckoutOrderSummary({
               </span>
             </div>
           </>
+        )}
+
+        {bulkItems.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[#777970]">جمع درخواست عمده</span>
+
+            <span className="font-medium text-[#303b32]">
+              {formatPrice(bulkSubtotal)}
+            </span>
+          </div>
         )}
 
         <div className="flex items-center justify-between gap-3 border-t border-[#eae9e3] pt-3">
