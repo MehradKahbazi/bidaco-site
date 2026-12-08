@@ -1,4 +1,4 @@
-import { Ban, CheckCircle2, Truck } from "lucide-react";
+import { Ban, CheckCircle2, CreditCard, Truck } from "lucide-react";
 
 import { adminOrderStatusLabels } from "./order-details.constants";
 import SectionCard from "./SectionCard";
@@ -21,6 +21,9 @@ type OrderStatusActionsProps = {
 
 /**
  * Renders the available administrative actions for an order.
+ *
+ * Pending orders cannot be confirmed manually. Their status changes
+ * automatically after successful payment processing.
  *
  * @param props - Current order status and mutation callbacks.
  * @returns Order status actions section.
@@ -62,9 +65,18 @@ export default function OrderStatusActions({
               ? "در حال ثبت..."
               : `تغییر وضعیت به ${adminOrderStatusLabels[nextStatus]}`}
           </button>
+        ) : currentStatus === "PENDING" ? (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50 p-3">
+            <CreditCard size={18} className="mt-0.5 shrink-0 text-amber-600" />
+
+            <p className="text-xs leading-6 text-amber-800">
+              سفارش پس از پرداخت موفق مشتری به‌صورت خودکار تأیید می‌شود. تأیید
+              دستی از این بخش امکان‌پذیر نیست.
+            </p>
+          </div>
         ) : (
           <p className="rounded-xl bg-gray-50 px-3 py-3 text-xs leading-6 text-gray-500">
-            برای این وضعیت، مرحله بعدی تعریف نشده است.
+            این سفارش به وضعیت نهایی خود رسیده است و مرحله بعدی ندارد.
           </p>
         )}
 
