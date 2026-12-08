@@ -20,6 +20,7 @@ import type { UserAddress } from "@/features/account/types/address.types";
 import type { CheckoutShippingMethod } from "@/features/checkout/api/checkout.api";
 
 import type {
+  CheckoutPurchaseMode,
   CheckoutSession,
   CheckoutSubmission,
 } from "@/features/checkout/types/checkout-session.types";
@@ -36,6 +37,9 @@ interface UseCheckoutSubmissionProps {
 
   /** Available shipping methods. */
   shippingMethods: CheckoutShippingMethod[];
+
+  /** Selected checkout purchase mode. */
+  purchaseMode: CheckoutPurchaseMode;
 
   /** Latest checkout session reference. */
   sessionRef: React.MutableRefObject<CheckoutSession>;
@@ -68,6 +72,7 @@ export function useCheckoutSubmission({
   cartItems,
   addresses,
   shippingMethods,
+  purchaseMode,
   sessionRef,
   commitSession,
   refreshCart,
@@ -96,7 +101,17 @@ export function useCheckoutSubmission({
       currentSession.cartSnapshot ??
       cartItems;
 
-    const groups = splitCheckoutCartItems(items);
+    /**
+     * ALL_BULK sends every cart item to the bulk request.
+     * SPLIT preserves the standard online/bulk distribution.
+     */
+    const groups =
+      purchaseMode === "ALL_BULK"
+        ? {
+            onlineItems: [],
+            bulkItems: items,
+          }
+        : splitCheckoutCartItems(items);
 
     if (items.length === 0) {
       setError("Your cart is empty.");
@@ -108,7 +123,15 @@ export function useCheckoutSubmission({
       return;
     }
 
-    if (groups.onlineItems.length > 0) {
+    /**
+     * Address and shipping information are only required when creating
+     * a new online order. Existing orders can continue to payment without
+     * depending on the current availability of these selections.
+     */
+    const needsOnlineOrderCreation =
+      groups.onlineItems.length > 0 && !currentSession.submission?.order;
+
+    if (needsOnlineOrderCreation) {
       if (!currentSession.selectedAddressId) {
         setError("Please select a delivery address.");
         return;
@@ -216,8 +239,9 @@ export function useCheckoutSubmission({
             variantId: item.variant.id,
             quantity: item.quantity,
           })),
-          currentSession.customerNote,
+          currentSession.customerNote || undefined,
           bulkRequestIdempotencyKey!,
+          purchaseMode,
         );
 
         submission = {
@@ -279,6 +303,7 @@ export function useCheckoutSubmission({
     cartItems,
     commitSession,
     isRestoring,
+    purchaseMode,
     refreshCart,
     sessionRef,
     setError,

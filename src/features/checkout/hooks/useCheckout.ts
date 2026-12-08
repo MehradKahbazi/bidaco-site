@@ -159,6 +159,7 @@ export function useCheckout() {
     cartItems,
     addresses,
     shippingMethods,
+    purchaseMode: session.purchaseMode,
     sessionRef,
     commitSession,
     refreshCart,

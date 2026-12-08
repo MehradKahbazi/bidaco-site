@@ -149,6 +149,8 @@ export async function createCheckoutOrder(
  * @param items - Variant identifiers and their exact cart quantities.
  * @param customerNote - Optional note submitted with the request.
  * @param idempotencyKey - UUID identifying this logical bulk request attempt.
+ * @param purchaseMode - Determines whether only bulk-eligible items or
+ * all cart items are submitted.
  * @returns The created bulk order request.
  * @throws Error When the backend rejects the bulk request.
  */
@@ -159,6 +161,7 @@ export async function createCheckoutBulkRequest(
   }>,
   customerNote: string | undefined,
   idempotencyKey: string,
+  purchaseMode: "SPLIT" | "ALL_BULK",
 ): Promise<CheckoutBulkOrderRequest> {
   const response = await clientApi<ApiResponse<CheckoutBulkOrderRequest>>(
     "/bulk-order-requests",
@@ -168,6 +171,7 @@ export async function createCheckoutBulkRequest(
         items,
         customerNote,
         idempotencyKey,
+        purchaseMode,
       }),
     },
   );
