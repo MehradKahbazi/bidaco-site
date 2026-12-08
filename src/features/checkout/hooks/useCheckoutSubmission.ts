@@ -54,6 +54,25 @@ interface UseCheckoutSubmissionProps {
 }
 
 /**
+ * Determines whether a checkout submission has already been initialized.
+ *
+ * @param session - Current checkout session.
+ * @returns True when an idempotency key or submission snapshot exists.
+ *
+ * @remarks
+ * Once submission starts, delivery information is immutable.
+ * The backend is responsible for validating persisted identifiers
+ * during retries, including when frontend queries are unavailable.
+ */
+function hasStartedSubmission(session: CheckoutSession): boolean {
+  return Boolean(
+    session.orderIdempotencyKey ||
+    session.bulkRequestIdempotencyKey ||
+    session.submission,
+  );
+}
+
+/**
  * Creates online and bulk checkout operations and processes online payment.
  *
  * @param props - Submission dependencies.
@@ -93,6 +112,7 @@ export function useCheckoutSubmission({
     }
 
     const currentSession = sessionRef.current;
+    const submissionStarted = hasStartedSubmission(currentSession);
 
     const items =
       currentSession.submission?.cartSnapshot ??
@@ -122,7 +142,7 @@ export function useCheckoutSubmission({
     }
 
     /**
-     * Delivery information is mandatory in both checkout modes.
+     * Delivery identifiers must always exist in the persisted session.
      */
     if (!currentSession.selectedAddressId) {
       setError("Please select a delivery address.");
@@ -134,22 +154,31 @@ export function useCheckoutSubmission({
       return;
     }
 
-    const addressExists = addresses.some(
-      (address) => address.id === currentSession.selectedAddressId,
-    );
+    /**
+     * Before submission starts, validate selections against loaded data.
+     *
+     * During recovery, do not block retries because address or shipping
+     * queries failed. The backend validates new operations and recognizes
+     * previously completed operations through their idempotency keys.
+     */
+    if (!submissionStarted) {
+      const addressExists = addresses.some(
+        (address) => address.id === currentSession.selectedAddressId,
+      );
 
-    if (!addressExists) {
-      setError("The selected delivery address is unavailable.");
-      return;
-    }
+      if (!addressExists) {
+        setError("The selected delivery address is unavailable.");
+        return;
+      }
 
-    const methodExists = shippingMethods.some(
-      (method) => method.id === currentSession.selectedShippingMethodId,
-    );
+      const methodExists = shippingMethods.some(
+        (method) => method.id === currentSession.selectedShippingMethodId,
+      );
 
-    if (!methodExists) {
-      setError("The selected shipping method is unavailable.");
-      return;
+      if (!methodExists) {
+        setError("The selected shipping method is unavailable.");
+        return;
+      }
     }
 
     isSubmittingRef.current = true;
@@ -253,6 +282,9 @@ export function useCheckoutSubmission({
 
       /**
        * Processes online payment only when an online order exists.
+       *
+       * The backend safely handles retries after an already successful
+       * payment without creating another payment record.
        */
       if (submission.order && !submission.paymentCompleted) {
         await processCheckoutTestPayment(submission.order.id);

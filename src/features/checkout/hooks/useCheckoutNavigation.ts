@@ -16,13 +16,13 @@ interface UseCheckoutNavigationProps {
   /** Persists a new checkout session. */
   commitSession: (session: CheckoutSession) => void;
 
-  /** Available shipping methods. */
+  /** Available active shipping methods. */
   shippingMethods: CheckoutShippingMethod[];
 
-  /** Determines whether an online order requires a delivery address. */
+  /** Determines whether checkout requires a delivery address. */
   requiresAddress: boolean;
 
-  /** Determines whether an online order requires a shipping method. */
+  /** Determines whether checkout requires a shipping method. */
   requiresShipping: boolean;
 
   /** Updates the shared checkout error state. */
@@ -33,33 +33,37 @@ interface UseCheckoutNavigationProps {
  * Determines whether checkout submission has already started.
  *
  * @param session - Current checkout session.
- * @returns True when an order or bulk request submission has started.
+ * @returns True when submission data or an idempotency key exists.
+ *
+ * @remarks
+ * Submission is considered started as soon as its initial snapshot
+ * or idempotency keys are persisted, even if no backend operation
+ * has completed yet.
  */
 function hasStartedSubmission(session: CheckoutSession): boolean {
   return Boolean(
-    session.submission?.order ||
-    session.submission?.bulkRequest ||
     session.orderIdempotencyKey ||
-    session.bulkRequestIdempotencyKey,
+    session.bulkRequestIdempotencyKey ||
+    session.submission,
   );
 }
 
 /**
- * Validates the selected delivery address.
+ * Checks whether a delivery address has been selected.
  *
  * @param session - Current checkout session.
- * @returns True when a delivery address has been selected.
+ * @returns True when an address identifier exists.
  */
 function hasSelectedAddress(session: CheckoutSession): boolean {
   return Boolean(session.selectedAddressId);
 }
 
 /**
- * Validates the selected shipping method.
+ * Checks whether the selected shipping method is currently available.
  *
  * @param session - Current checkout session.
- * @param shippingMethods - Currently available shipping methods.
- * @returns True when the selected shipping method is available.
+ * @param shippingMethods - Active shipping methods.
+ * @returns True when the selected method exists in the available list.
  */
 function hasValidShippingMethod(
   session: CheckoutSession,
@@ -81,13 +85,12 @@ function hasValidShippingMethod(
  * @returns Checkout navigation actions.
  *
  * @remarks
- * Delivery address and shipping method are required only when the
- * checkout contains online-order items.
+ * Both SPLIT and ALL_BULK require a saved delivery address and an active
+ * shipping method.
  *
- * Bulk-only checkout can proceed without selecting either option.
- *
- * Navigation is locked after an order or bulk request submission starts
- * to prevent changing checkout information during submission recovery.
+ * Navigation is locked as soon as submission starts. This prevents
+ * changing delivery information or checkout state while recovering
+ * a partially completed submission.
  */
 export function useCheckoutNavigation({
   sessionRef,
@@ -98,9 +101,9 @@ export function useCheckoutNavigation({
   setError,
 }: UseCheckoutNavigationProps) {
   /**
-   * Updates the active checkout step after validating its prerequisites.
+   * Moves to the requested checkout step after validating prerequisites.
    *
-   * @param nextStep - The requested checkout step.
+   * @param nextStep - Requested checkout step.
    * @returns Nothing.
    */
   const goToStep = useCallback(
@@ -175,7 +178,7 @@ export function useCheckoutNavigation({
   }, [commitSession, requiresAddress, sessionRef, setError]);
 
   /**
-   * Continues from the shipping step to the review step.
+   * Continues from the shipping step to the final review step.
    *
    * @returns Nothing.
    */
