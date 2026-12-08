@@ -20,7 +20,6 @@ import type { UserAddress } from "@/features/account/types/address.types";
 import type { CheckoutShippingMethod } from "@/features/checkout/api/checkout.api";
 
 import type {
-  CheckoutPurchaseMode,
   CheckoutSession,
   CheckoutSubmission,
 } from "@/features/checkout/types/checkout-session.types";
@@ -37,9 +36,6 @@ interface UseCheckoutSubmissionProps {
 
   /** Available shipping methods. */
   shippingMethods: CheckoutShippingMethod[];
-
-  /** Selected checkout purchase mode. */
-  purchaseMode: CheckoutPurchaseMode;
 
   /** Latest checkout session reference. */
   sessionRef: React.MutableRefObject<CheckoutSession>;
@@ -67,12 +63,14 @@ interface UseCheckoutSubmissionProps {
  * Successful operations are persisted independently. A retry therefore
  * continues from the first incomplete operation without recreating
  * successfully completed orders or bulk requests.
+ *
+ * Both checkout modes require a saved delivery address and an active
+ * shipping method. ALL_BULK never creates an online order or payment.
  */
 export function useCheckoutSubmission({
   cartItems,
   addresses,
   shippingMethods,
-  purchaseMode,
   sessionRef,
   commitSession,
   refreshCart,
@@ -87,7 +85,7 @@ export function useCheckoutSubmission({
   const isSubmittingRef = useRef(false);
 
   /**
-   * Submits the online order and bulk request, then processes online payment.
+   * Submits the online order and/or bulk request, then processes online payment.
    */
   const submitCheckout = useCallback(async () => {
     if (isSubmittingRef.current || isRestoring) {
@@ -102,11 +100,11 @@ export function useCheckoutSubmission({
       cartItems;
 
     /**
-     * ALL_BULK sends every cart item to the bulk request.
-     * SPLIT preserves the standard online/bulk distribution.
+     * ALL_BULK sends every cart line to the bulk request.
+     * SPLIT separates online-eligible and bulk-eligible cart lines.
      */
     const groups =
-      purchaseMode === "ALL_BULK"
+      currentSession.purchaseMode === "ALL_BULK"
         ? {
             onlineItems: [],
             bulkItems: items,
@@ -124,41 +122,34 @@ export function useCheckoutSubmission({
     }
 
     /**
-     * Address and shipping information are only required when creating
-     * a new online order. Existing orders can continue to payment without
-     * depending on the current availability of these selections.
+     * Delivery information is mandatory in both checkout modes.
      */
-    const needsOnlineOrderCreation =
-      groups.onlineItems.length > 0 && !currentSession.submission?.order;
+    if (!currentSession.selectedAddressId) {
+      setError("Please select a delivery address.");
+      return;
+    }
 
-    if (needsOnlineOrderCreation) {
-      if (!currentSession.selectedAddressId) {
-        setError("Please select a delivery address.");
-        return;
-      }
+    if (!currentSession.selectedShippingMethodId) {
+      setError("Please select a shipping method.");
+      return;
+    }
 
-      if (!currentSession.selectedShippingMethodId) {
-        setError("Please select a shipping method.");
-        return;
-      }
+    const addressExists = addresses.some(
+      (address) => address.id === currentSession.selectedAddressId,
+    );
 
-      const addressExists = addresses.some(
-        (address) => address.id === currentSession.selectedAddressId,
-      );
+    if (!addressExists) {
+      setError("The selected delivery address is unavailable.");
+      return;
+    }
 
-      if (!addressExists) {
-        setError("The selected delivery address is unavailable.");
-        return;
-      }
+    const methodExists = shippingMethods.some(
+      (method) => method.id === currentSession.selectedShippingMethodId,
+    );
 
-      const methodExists = shippingMethods.some(
-        (method) => method.id === currentSession.selectedShippingMethodId,
-      );
-
-      if (!methodExists) {
-        setError("The selected shipping method is unavailable.");
-        return;
-      }
+    if (!methodExists) {
+      setError("The selected shipping method is unavailable.");
+      return;
     }
 
     isSubmittingRef.current = true;
@@ -200,6 +191,7 @@ export function useCheckoutSubmission({
 
       /**
        * Creates the online order only when it has not already been created.
+       * This operation is skipped completely in ALL_BULK mode.
        */
       if (groups.onlineItems.length > 0 && !submission.order) {
         const cartFingerprint = await createCheckoutCartFingerprint(
@@ -209,8 +201,8 @@ export function useCheckoutSubmission({
         const order = await createCheckoutOrder({
           idempotencyKey: orderIdempotencyKey!,
           cartFingerprint,
-          addressId: currentSession.selectedAddressId!,
-          shippingMethodId: currentSession.selectedShippingMethodId!,
+          addressId: currentSession.selectedAddressId,
+          shippingMethodId: currentSession.selectedShippingMethodId,
           customerNote: currentSession.customerNote || undefined,
         });
 
@@ -234,15 +226,17 @@ export function useCheckoutSubmission({
        * may already have removed online-eligible items from the live cart.
        */
       if (groups.bulkItems.length > 0 && !submission.bulkRequest) {
-        const bulkRequest = await createCheckoutBulkRequest(
-          groups.bulkItems.map((item) => ({
+        const bulkRequest = await createCheckoutBulkRequest({
+          purchaseMode: currentSession.purchaseMode,
+          addressId: currentSession.selectedAddressId,
+          shippingMethodId: currentSession.selectedShippingMethodId,
+          items: groups.bulkItems.map((item) => ({
             variantId: item.variant.id,
             quantity: item.quantity,
           })),
-          currentSession.customerNote || undefined,
-          bulkRequestIdempotencyKey!,
-          purchaseMode,
-        );
+          customerNote: currentSession.customerNote || undefined,
+          idempotencyKey: bulkRequestIdempotencyKey!,
+        });
 
         submission = {
           ...submission,
@@ -303,7 +297,6 @@ export function useCheckoutSubmission({
     cartItems,
     commitSession,
     isRestoring,
-    purchaseMode,
     refreshCart,
     sessionRef,
     setError,

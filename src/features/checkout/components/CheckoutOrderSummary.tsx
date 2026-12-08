@@ -9,11 +9,11 @@ type CheckoutOrderSummaryProps = {
   /** Cart items captured for the current checkout session. */
   items: CartItem[];
 
+  /** Selected shipping method. */
+  shippingMethod: CheckoutShippingMethod | null;
+
   /** Selected checkout purchase mode. */
   purchaseMode: CheckoutPurchaseMode;
-
-  /** Selected shipping method, when an online order exists. */
-  shippingMethod: CheckoutShippingMethod | null;
 };
 
 /**
@@ -89,20 +89,24 @@ function getShippingAmount(
  * @returns Checkout order summary.
  *
  * @remarks
- * Shipping is charged only for the online order.
- * In ALL_BULK mode, every cart item is displayed as a bulk request item.
+ * In SPLIT mode, cart lines are classified according to each variant's
+ * maximum online order quantity.
+ *
+ * In ALL_BULK mode, all cart lines are displayed as bulk request items.
+ *
+ * Shipping is charged only for the online order. The selected shipping
+ * method is displayed in both modes because delivery selection is mandatory.
  *
  * Cart line totals are taken from the cart API response rather than
  * recalculated using the current variant price.
  */
 export default function CheckoutOrderSummary({
   items,
-  purchaseMode,
   shippingMethod,
+  purchaseMode,
 }: CheckoutOrderSummaryProps) {
   /**
-   * ALL_BULK explicitly moves every item into the bulk request,
-   * regardless of its individual online purchase limit.
+   * Determines which cart lines belong to the online order.
    */
   const onlineItems =
     purchaseMode === "ALL_BULK"
@@ -111,6 +115,9 @@ export default function CheckoutOrderSummary({
           (item) => item.quantity <= item.variant.maxOnlineOrderQuantity,
         );
 
+  /**
+   * Determines which cart lines belong to the bulk request.
+   */
   const bulkItems =
     purchaseMode === "ALL_BULK"
       ? items
@@ -184,24 +191,32 @@ export default function CheckoutOrderSummary({
       </div>
 
       <div className="space-y-3 border-t border-[#eae9e3] bg-[#fdfdfa] p-4 text-sm">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[#777970]">جمع سفارش آنلاین</span>
+
+          <span className="font-medium text-[#303b32]">
+            {formatPrice(onlineSubtotal)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[#777970]">جمع درخواست عمده</span>
+
+          <span className="font-medium text-[#303b32]">
+            {formatPrice(bulkSubtotal)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-[#777970]">روش ارسال</span>
+
+          <span className="text-left font-medium text-[#303b32]">
+            {shippingMethod?.name ?? "انتخاب نشده"}
+          </span>
+        </div>
+
         {onlineItems.length > 0 && (
           <>
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[#777970]">جمع سفارش آنلاین</span>
-
-              <span className="font-medium text-[#303b32]">
-                {formatPrice(onlineSubtotal)}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-[#777970]">روش ارسال</span>
-
-              <span className="text-left font-medium text-[#303b32]">
-                {shippingMethod?.name ?? "انتخاب نشده"}
-              </span>
-            </div>
-
             <div className="flex items-center justify-between gap-3">
               <span className="text-[#777970]">هزینه ارسال سفارش آنلاین</span>
 
@@ -224,16 +239,6 @@ export default function CheckoutOrderSummary({
               </span>
             </div>
           </>
-        )}
-
-        {bulkItems.length > 0 && (
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[#777970]">جمع درخواست عمده</span>
-
-            <span className="font-medium text-[#303b32]">
-              {formatPrice(bulkSubtotal)}
-            </span>
-          </div>
         )}
 
         <div className="flex items-center justify-between gap-3 border-t border-[#eae9e3] pt-3">

@@ -22,6 +22,13 @@ export type { CheckoutSubmission };
  * Coordinates checkout data, session, selections, navigation, and submission.
  *
  * @returns Checkout state, derived data, and checkout actions.
+ *
+ * @remarks
+ * Both SPLIT and ALL_BULK modes require a saved delivery address
+ * and an active shipping method.
+ *
+ * SPLIT separates online-eligible and bulk-eligible cart lines.
+ * ALL_BULK submits every cart line as a bulk request.
  */
 export function useCheckout() {
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +106,9 @@ export function useCheckout() {
 
   /**
    * Uses the original cart snapshot after submission has started.
+   *
+   * The live cart may have changed because successful checkout operations
+   * can remove submitted items from the customer's cart.
    */
   const effectiveItems = useMemo(
     () => session.submission?.cartSnapshot ?? session.cartSnapshot ?? cartItems,
@@ -143,21 +153,17 @@ export function useCheckout() {
   const hasCartItems = effectiveItems.length > 0;
 
   /**
-   * Determines which delivery information is required by this checkout.
-   */
-  const requiresAddress = hasOnlineItems;
-  const requiresShipping = hasOnlineItems;
-
-  /**
    * Manages checkout step transitions.
+   *
+   * Address and shipping requirements are enabled for both purchase modes.
    */
   const checkoutNavigation = useCheckoutNavigation({
     sessionRef,
     commitSession,
     shippingMethods,
-    requiresAddress,
-    requiresShipping,
     setError,
+    requiresAddress: true,
+    requiresShipping: true,
   });
 
   /**
@@ -167,7 +173,6 @@ export function useCheckout() {
     cartItems,
     addresses,
     shippingMethods,
-    purchaseMode: session.purchaseMode,
     sessionRef,
     commitSession,
     refreshCart,
@@ -177,6 +182,9 @@ export function useCheckout() {
 
   /**
    * Determines whether all required checkout operations are complete.
+   *
+   * Online payment is required only when online items exist.
+   * Bulk request creation is required only when bulk items exist.
    */
   const isComplete = useMemo(() => {
     if (!session.submission) {
@@ -228,8 +236,15 @@ export function useCheckout() {
     hasBulkItems,
     hasCartItems,
 
-    requiresAddress,
-    requiresShipping,
+    /**
+     * Delivery address is mandatory in both SPLIT and ALL_BULK modes.
+     */
+    requiresAddress: true,
+
+    /**
+     * Shipping method is mandatory in both SPLIT and ALL_BULK modes.
+     */
+    requiresShipping: true,
 
     customerNote: session.customerNote,
 

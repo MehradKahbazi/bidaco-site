@@ -382,8 +382,8 @@ export default function CheckoutPageContent() {
           <div className="space-y-4 lg:sticky lg:top-5">
             <CheckoutOrderSummary
               items={checkout.effectiveItems}
-              purchaseMode={checkout.purchaseMode}
               shippingMethod={checkout.selectedShippingMethod}
+              purchaseMode={checkout.purchaseMode}
             />
 
             <div className="flex items-start gap-3 rounded-2xl bg-[#edf4e9] p-4">

@@ -102,6 +102,32 @@ export interface CheckoutPaymentResult {
 }
 
 /**
+ * Payload used to create a bulk order request.
+ */
+export interface CreateCheckoutBulkRequestPayload {
+  /** Checkout distribution mode. */
+  purchaseMode: "SPLIT" | "ALL_BULK";
+
+  /** Selected saved delivery address identifier. */
+  addressId: number;
+
+  /** Selected active shipping method identifier. */
+  shippingMethodId: number;
+
+  /** Requested cart items. */
+  items: Array<{
+    variantId: number;
+    quantity: number;
+  }>;
+
+  /** Optional customer note. */
+  customerNote?: string;
+
+  /** Idempotency key identifying this logical request. */
+  idempotencyKey: string;
+}
+
+/**
  * Retrieves active shipping methods available during checkout.
  *
  * @returns Active shipping methods with their current prices.
@@ -146,33 +172,18 @@ export async function createCheckoutOrder(
 /**
  * Creates a bulk order request from the selected cart items.
  *
- * @param items - Variant identifiers and their exact cart quantities.
- * @param customerNote - Optional note submitted with the request.
- * @param idempotencyKey - UUID identifying this logical bulk request attempt.
- * @param purchaseMode - Determines whether only bulk-eligible items or
- * all cart items are submitted.
+ * @param payload - Bulk request data, delivery information, and idempotency key.
  * @returns The created bulk order request.
  * @throws Error When the backend rejects the bulk request.
  */
 export async function createCheckoutBulkRequest(
-  items: Array<{
-    variantId: number;
-    quantity: number;
-  }>,
-  customerNote: string | undefined,
-  idempotencyKey: string,
-  purchaseMode: "SPLIT" | "ALL_BULK",
+  payload: CreateCheckoutBulkRequestPayload,
 ): Promise<CheckoutBulkOrderRequest> {
   const response = await clientApi<ApiResponse<CheckoutBulkOrderRequest>>(
     "/bulk-order-requests",
     {
       method: "POST",
-      body: JSON.stringify({
-        items,
-        customerNote,
-        idempotencyKey,
-        purchaseMode,
-      }),
+      body: JSON.stringify(payload),
     },
   );
 
