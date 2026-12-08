@@ -88,7 +88,7 @@ export interface AdminOrderApiResponse<T> {
  * Labels used for displaying backend order statuses.
  */
 export const ADMIN_ORDER_STATUS_LABELS: Record<AdminOrderStatus, string> = {
-  PENDING: "در انتظار تأیید",
+  PENDING: "در انتظار پرداخت",
   CONFIRMED: "تأیید شده",
   PROCESSING: "در حال پردازش",
   PACKED: "بسته‌بندی شده",
@@ -113,14 +113,16 @@ export const ADMIN_ORDER_STATUS_STYLES: Record<AdminOrderStatus, string> = {
 /**
  * Returns the only forward transition currently allowed by the backend.
  *
+ * Pending orders are intentionally excluded because their confirmation
+ * must happen automatically after a successful online payment.
+ *
  * @param status - Current order status.
- * @returns Next permitted status, or null for terminal states.
+ * @returns Next permitted status, or null when no admin transition exists.
  */
 export function getNextAdminOrderStatus(
   status: AdminOrderStatus,
 ): AdminOrderStatus | null {
   const transitions: Partial<Record<AdminOrderStatus, AdminOrderStatus>> = {
-    PENDING: "CONFIRMED",
     CONFIRMED: "PROCESSING",
     PROCESSING: "PACKED",
     PACKED: "SHIPPED",
