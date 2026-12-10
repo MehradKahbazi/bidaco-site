@@ -12,6 +12,9 @@ import {
   useAdminBulkOrderRequest,
   useReviewAdminBulkOrderPaymentEvidence,
 } from "../hooks/bulk-order-requests.queries";
+
+import BulkOrderDeliveryInfo from "@/features/bulk-order-requests/components/BulkOrderDeliveryInfo";
+
 import BulkOrderPaymentEvidenceCard from "./BulkOrderPaymentEvidenceCard";
 import BulkOrderPaymentEvidenceForm from "./BulkOrderPaymentEvidenceForm";
 import BulkOrderRequestDecisionPanel from "./BulkOrderRequestDecisionPanel";
@@ -22,7 +25,8 @@ import BulkOrderRequestSummary from "./BulkOrderRequestSummary";
  * Displays the complete administrative view of one bulk order request.
  *
  * @param props - Request identifier and public media base URL.
- * @returns Request details, payment evidence, and decision controls.
+ * @returns Request details, delivery information, payment evidence,
+ * and administrative decision controls.
  *
  * @remarks
  * Evidence is reviewed independently from the parent request.
@@ -119,6 +123,7 @@ export default function BulkOrderRequestDetails({
           <h1 className="mt-3 text-xl font-bold text-[#123f35] sm:text-2xl">
             جزئیات درخواست خرید عمده
           </h1>
+
           <p className="mt-1 text-sm text-gray-500">
             بررسی اقلام، مدارک پرداخت و تصمیم نهایی
           </p>
@@ -143,6 +148,11 @@ export default function BulkOrderRequestDetails({
 
       <BulkOrderRequestSummary request={request} />
 
+      <BulkOrderDeliveryInfo
+        address={request.address}
+        shippingMethod={request.shippingMethod}
+      />
+
       <BulkOrderRequestItemsCard items={request.items} />
 
       <section className="space-y-4">
@@ -160,6 +170,7 @@ export default function BulkOrderRequestDetails({
         {request.paymentEvidences.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#dce5d7] bg-white px-5 py-10 text-center">
             <ClipboardList size={30} className="mx-auto text-gray-300" />
+
             <p className="mt-3 text-sm font-medium text-gray-600">
               هنوز مدرکی برای پرداخت ثبت نشده است.
             </p>
