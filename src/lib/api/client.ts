@@ -1,9 +1,19 @@
 type ClientApiOptions = RequestInit;
 
+/**
+ * Sends an API request and parses the standard response envelope.
+ *
+ * @param path - API endpoint path.
+ * @param options - Fetch request options.
+ * @returns Parsed API response.
+ */
 export async function clientApi<T>(
   path: string,
   options: ClientApiOptions = {},
 ): Promise<T> {
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+
   const response = await fetch(
     `/api${path.startsWith("/") ? path : `/${path}`}`,
     {
@@ -11,7 +21,9 @@ export async function clientApi<T>(
       credentials: "same-origin",
       headers: {
         Accept: "application/json",
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(!isFormData && options.body
+          ? { "Content-Type": "application/json" }
+          : {}),
         ...options.headers,
       },
     },

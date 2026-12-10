@@ -49,21 +49,41 @@ export async function getMyBulkOrderRequest(
 }
 
 /**
- * Submits a tracking number and/or receipt media reference.
+ * Submits payment evidence and an optional receipt image in one request.
  *
  * @param requestId - Request identifier.
- * @param payload - Payment evidence information.
+ * @param payload - Payment evidence information and optional receipt file.
  * @returns Created payment evidence.
  */
 export async function submitMyBulkOrderPaymentEvidence(
   requestId: number,
-  payload: SubmitCustomerBulkOrderEvidencePayload,
+  payload: SubmitCustomerBulkOrderEvidencePayload & {
+    receiptFile?: File;
+  },
 ): Promise<unknown> {
+  const formData = new FormData();
+
+  if (payload.trackingNumber) {
+    formData.append("trackingNumber", payload.trackingNumber);
+  }
+
+  if (payload.description) {
+    formData.append("description", payload.description);
+  }
+
+  if (payload.receiptMediaId) {
+    formData.append("receiptMediaId", String(payload.receiptMediaId));
+  }
+
+  if (payload.receiptFile) {
+    formData.append("file", payload.receiptFile);
+  }
+
   const response = await clientApi<CustomerBulkOrderApiResponse<unknown>>(
     `/bulk-order-requests/${requestId}/payment-evidence`,
     {
       method: "POST",
-      body: JSON.stringify(payload),
+      body: formData,
     },
   );
 

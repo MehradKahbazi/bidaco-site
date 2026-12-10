@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   FileImage,
   LoaderCircle,
@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 
 import { useAddAdminBulkOrderPaymentEvidence } from "../hooks/bulk-order-requests.queries";
-import { useBulkOrderReceiptUpload } from "../hooks/useBulkOrderReceiptUpload";
 
 type BulkOrderPaymentEvidenceFormProps = {
   requestId: number;
@@ -19,62 +18,55 @@ type BulkOrderPaymentEvidenceFormProps = {
 };
 
 /**
- * Resolves a media path to its public URL for receipt preview.
- *
- * @param path - Relative media path.
- * @param mediaBaseUrl - Public backend static directory URL.
- * @returns Absolute receipt image URL.
- */
-function getReceiptPreviewUrl(path: string, mediaBaseUrl: string): string {
-  if (/^https?:\/\//i.test(path)) {
-    return path;
-  }
-
-  if (!mediaBaseUrl) {
-    return path;
-  }
-
-  return new URL(
-    path.replace(/^\/+/, "").replace(/^static\//, ""),
-    mediaBaseUrl,
-  ).toString();
-}
-
-/**
  * Provides an administrator form for adding payment evidence.
  *
- * @param props - Request identifier and public media base URL.
+ * @param props - Request identifier and media configuration.
  * @returns Payment evidence submission form.
  *
  * @remarks
- * The receipt is uploaded through the existing media library.
- * Only its Media ID is submitted with the evidence payload.
+ * The receipt image is submitted together with the evidence information.
  * Only one receipt image is allowed for each bulk order request.
  */
 export default function BulkOrderPaymentEvidenceForm({
   requestId,
-  mediaBaseUrl,
 }: BulkOrderPaymentEvidenceFormProps) {
   const [trackingNumber, setTrackingNumber] = useState("");
   const [description, setDescription] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [validationError, setValidationError] = useState("");
 
-  const upload = useBulkOrderReceiptUpload();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const addEvidence = useAddAdminBulkOrderPaymentEvidence();
-
-  const isSubmitting = upload.uploading || addEvidence.isPending;
-
-  const receiptPreviewUrl = upload.receipt
-    ? getReceiptPreviewUrl(upload.receipt.path, mediaBaseUrl)
-    : "";
+  const isSubmitting = addEvidence.isPending;
 
   /**
-   * Submits the administrator's payment evidence.
+   * Validates the selected receipt image.
+   *
+   * @param file - Selected image file.
+   * @returns Validation error or null when the file is valid.
+   */
+  function validateReceipt(file: File): string | null {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+    if (!allowedTypes.includes(file.type)) {
+      return "فرمت تصویر باید JPEG، PNG، WebP یا GIF باشد.";
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      return "حجم تصویر نمی‌تواند بیشتر از ۵ مگابایت باشد.";
+    }
+
+    return null;
+  }
+
+  /**
+   * Submits the administrator's payment evidence and optional receipt image.
    *
    * @param event - Form submission event.
    * @returns Nothing.
    */
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
+  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
 
     if (isSubmitting) {
@@ -84,7 +76,7 @@ export default function BulkOrderPaymentEvidenceForm({
     const normalizedTrackingNumber = trackingNumber.trim();
     const normalizedDescription = description.trim();
 
-    if (!normalizedTrackingNumber && !upload.receipt) {
+    if (!normalizedTrackingNumber && !receiptFile) {
       setValidationError("شماره پیگیری یا تصویر رسید پرداخت را وارد کنید.");
       return;
     }
@@ -98,7 +90,7 @@ export default function BulkOrderPaymentEvidenceForm({
           ...(normalizedTrackingNumber
             ? { trackingNumber: normalizedTrackingNumber }
             : {}),
-          ...(upload.receipt ? { receiptMediaId: upload.receipt.id } : {}),
+          ...(receiptFile ? { receiptFile } : {}),
           ...(normalizedDescription
             ? { description: normalizedDescription }
             : {}),
@@ -108,7 +100,11 @@ export default function BulkOrderPaymentEvidenceForm({
         onSuccess: () => {
           setTrackingNumber("");
           setDescription("");
-          upload.clearReceipt();
+          setReceiptFile(null);
+
+          if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+          }
         },
       },
     );
@@ -124,7 +120,7 @@ export default function BulkOrderPaymentEvidenceForm({
       <div className="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
         <FileImage size={18} className="mt-0.5 shrink-0 text-amber-700" />
         <p className="text-sm leading-6 text-amber-800">
-          برای هر درخواست فقط امکان آپلود یک تصویر رسید وجود دارد؛ لطفاً تمام
+          برای هر درخواست فقط امکان ثبت یک تصویر رسید وجود دارد؛ لطفاً تمام
           فیش‌ها را در یک تصویر قرار دهید.
         </p>
       </div>
@@ -163,6 +159,7 @@ export default function BulkOrderPaymentEvidenceForm({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
+            maxLength={1000}
             disabled={isSubmitting}
             placeholder="توضیحات تکمیلی درباره پرداخت..."
             className="w-full resize-y rounded-xl border border-[#eae9e3] px-3 py-2.5 text-sm leading-6 outline-none transition focus:border-[#78936e] disabled:cursor-not-allowed disabled:bg-gray-50"
@@ -174,27 +171,28 @@ export default function BulkOrderPaymentEvidenceForm({
             تصویر رسید پرداخت
           </p>
 
-          {upload.receipt ? (
+          {receiptFile ? (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#eae9e3] p-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={receiptPreviewUrl}
-                alt="پیش‌نمایش رسید پرداخت"
-                className="size-16 rounded-lg border border-[#eae9e3] object-cover"
-              />
+              <FileImage size={22} className="shrink-0 text-[#78936e]" />
 
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-gray-700">
-                  تصویر رسید آپلود شد
+                <p className="truncate text-sm font-medium text-gray-700">
+                  {receiptFile.name}
                 </p>
                 <p className="mt-1 text-xs text-gray-400">
-                  شناسه فایل: {upload.receipt.id.toLocaleString("fa-IR")}
+                  {(receiptFile.size / 1024 / 1024).toFixed(2)} MB
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={upload.clearReceipt}
+                onClick={() => {
+                  setReceiptFile(null);
+
+                  if (fileInputRef.current) {
+                    fileInputRef.current.value = "";
+                  }
+                }}
                 disabled={isSubmitting}
                 className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="حذف رسید انتخاب‌شده"
@@ -203,20 +201,11 @@ export default function BulkOrderPaymentEvidenceForm({
               </button>
             </div>
           ) : (
-            <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#d6dfd0] bg-[#fafbf8] px-4 py-5 text-center transition hover:bg-[#edf4e9] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
-              {upload.uploading ? (
-                <LoaderCircle
-                  size={22}
-                  className="animate-spin text-[#456b50]"
-                />
-              ) : (
-                <Upload size={22} className="text-[#78936e]" />
-              )}
+            <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#d6dfd0] bg-[#fafbf8] px-4 py-5 text-center transition hover:bg-[#edf4e9]">
+              <Upload size={22} className="text-[#78936e]" />
 
               <span className="text-sm font-medium text-[#456b50]">
-                {upload.uploading
-                  ? "در حال آپلود تصویر..."
-                  : "انتخاب و آپلود تصویر رسید"}
+                انتخاب تصویر رسید
               </span>
 
               <span className="text-xs text-gray-400">
@@ -224,27 +213,41 @@ export default function BulkOrderPaymentEvidenceForm({
               </span>
 
               <input
+                ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 disabled={isSubmitting}
-                className="hidden"
+                className="sr-only"
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
 
-                  if (file) {
-                    void upload.uploadReceipt(file);
+                  if (!file) {
+                    return;
                   }
 
-                  event.currentTarget.value = "";
+                  const error = validateReceipt(file);
+
+                  if (error) {
+                    setValidationError(error);
+                    setReceiptFile(null);
+                    event.currentTarget.value = "";
+                    return;
+                  }
+
+                  setValidationError("");
+                  setReceiptFile(file);
                 }}
               />
             </label>
           )}
         </div>
 
-        {(validationError || upload.error || addEvidence.error) && (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm leading-6 text-red-600">
-            {validationError || upload.error || addEvidence.error?.message}
+        {(validationError || addEvidence.error) && (
+          <p
+            role="alert"
+            className="rounded-lg bg-red-50 px-3 py-2 text-sm leading-6 text-red-600"
+          >
+            {validationError || addEvidence.error?.message}
           </p>
         )}
 

@@ -50,7 +50,9 @@ export function useSubmitMyBulkOrderPaymentEvidence() {
       payload,
     }: {
       requestId: number;
-      payload: SubmitCustomerBulkOrderEvidencePayload;
+      payload: SubmitCustomerBulkOrderEvidencePayload & {
+        receiptFile?: File;
+      };
     }) => submitMyBulkOrderPaymentEvidence(requestId, payload),
 
     onSuccess: async (_data, variables) => {

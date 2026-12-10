@@ -71,7 +71,9 @@ export function useAddAdminBulkOrderPaymentEvidence() {
       payload,
     }: {
       requestId: number;
-      payload: CreateBulkOrderPaymentEvidencePayload;
+      payload: CreateBulkOrderPaymentEvidencePayload & {
+        receiptFile?: File;
+      };
     }) => addAdminBulkOrderPaymentEvidence(requestId, payload),
     onSuccess: () => invalidateBulkOrderRequestQueries(queryClient),
   });

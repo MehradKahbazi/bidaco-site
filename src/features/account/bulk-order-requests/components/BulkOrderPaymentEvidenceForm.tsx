@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   FileImage,
   LoaderCircle,
@@ -11,7 +11,6 @@ import {
 } from "lucide-react";
 
 import { useSubmitMyBulkOrderPaymentEvidence } from "../hooks/bulk-order-requests.queries";
-import { useCustomerBulkOrderReceiptUpload } from "../hooks/useCustomerBulkOrderReceiptUpload";
 
 type Props = {
   requestId: number;
@@ -30,15 +29,36 @@ type Props = {
 export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
   const [trackingNumber, setTrackingNumber] = useState("");
   const [description, setDescription] = useState("");
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [validationError, setValidationError] = useState("");
 
-  const upload = useCustomerBulkOrderReceiptUpload(requestId);
-  const submitEvidence = useSubmitMyBulkOrderPaymentEvidence();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const isSubmitting = upload.uploading || submitEvidence.isPending;
+  const submitEvidence = useSubmitMyBulkOrderPaymentEvidence();
+  const isSubmitting = submitEvidence.isPending;
 
   /**
-   * Submits the uploaded receipt reference and optional tracking details.
+   * Validates the selected receipt image.
+   *
+   * @param file - Selected image file.
+   * @returns Validation error or null when the file is valid.
+   */
+  function validateReceipt(file: File): string | null {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+
+    if (!allowedTypes.includes(file.type)) {
+      return "فرمت تصویر باید JPEG، PNG، WebP یا GIF باشد.";
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      return "حجم تصویر نمی‌تواند بیشتر از ۵ مگابایت باشد.";
+    }
+
+    return null;
+  }
+
+  /**
+   * Submits payment evidence and the optional receipt image.
    *
    * @param event - Form submission event.
    * @returns Nothing.
@@ -49,7 +69,7 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
     const tracking = trackingNumber.trim();
     const trimmedDescription = description.trim();
 
-    if (!tracking && !upload.receipt) {
+    if (!tracking && !receiptFile) {
       setValidationError("شماره پیگیری یا تصویر رسید را وارد کنید.");
       return;
     }
@@ -65,7 +85,7 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
         requestId,
         payload: {
           ...(tracking ? { trackingNumber: tracking } : {}),
-          ...(upload.receipt ? { receiptMediaId: upload.receipt.id } : {}),
+          ...(receiptFile ? { receiptFile } : {}),
           ...(trimmedDescription ? { description: trimmedDescription } : {}),
         },
       },
@@ -73,7 +93,11 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
         onSuccess: () => {
           setTrackingNumber("");
           setDescription("");
-          upload.clear();
+          setReceiptFile(null);
+
+          if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+          }
         },
       },
     );
@@ -96,7 +120,7 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
       <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
         <p className="text-xs leading-6 text-amber-800">
           برای هر درخواست فقط امکان آپلود یک تصویر رسید وجود دارد. لطفاً تمام
-          فیش‌های پرداخت را در یک تصویر قرار دهید و سپس آن را بارگذاری کنید.
+          فیش‌های پرداخت را در یک تصویر قرار دهید و سپس آن را انتخاب کنید.
         </p>
       </div>
 
@@ -149,19 +173,30 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
             تصویر رسید پرداخت
           </p>
 
-          {upload.receipt ? (
+          {receiptFile ? (
             <div className="flex items-center justify-between gap-3 rounded-xl border border-[#dce8d6] bg-[#f7faf5] p-3">
               <div className="flex min-w-0 items-center gap-2 text-sm text-[#315b3d]">
-                <FileImage size={18} />
+                <FileImage size={18} className="shrink-0" />
 
-                <span className="truncate">تصویر رسید با موفقیت آپلود شد.</span>
+                <div className="min-w-0">
+                  <p className="truncate">{receiptFile.name}</p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {(receiptFile.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                </div>
               </div>
 
               <button
                 type="button"
-                onClick={upload.clear}
+                onClick={() => {
+                  setReceiptFile(null);
+
+                  if (fileInputRef.current) {
+                    fileInputRef.current.value = "";
+                  }
+                }}
                 disabled={isSubmitting}
-                className="rounded-lg p-2 text-gray-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                className="shrink-0 rounded-lg p-2 text-gray-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="حذف تصویر انتخاب‌شده"
               >
                 <X size={17} />
@@ -169,42 +204,41 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
             </div>
           ) : (
             <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#cbd8c5] bg-[#fafbf8] px-4 py-5 text-center text-sm text-gray-600 hover:bg-[#f4f7f1]">
-              {upload.uploading ? (
-                <LoaderCircle className="animate-spin" size={21} />
-              ) : (
-                <Upload size={21} className="text-[#78936e]" />
-              )}
+              <Upload size={21} className="text-[#78936e]" />
 
-              <span>
-                {upload.uploading ? "در حال آپلود..." : "انتخاب تصویر رسید"}
-              </span>
+              <span>انتخاب تصویر رسید</span>
 
               <span className="text-xs text-gray-400">
                 JPEG، PNG، WebP یا GIF — حداکثر ۵ مگابایت
               </span>
 
               <input
+                ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 className="sr-only"
                 disabled={isSubmitting}
                 onChange={(event) => {
-                  const file = event.target.files?.[0];
+                  const file = event.currentTarget.files?.[0];
 
-                  if (file) {
-                    void upload.upload(file);
+                  if (!file) {
+                    return;
                   }
 
-                  event.currentTarget.value = "";
+                  const error = validateReceipt(file);
+
+                  if (error) {
+                    setValidationError(error);
+                    setReceiptFile(null);
+                    event.currentTarget.value = "";
+                    return;
+                  }
+
+                  setValidationError("");
+                  setReceiptFile(file);
                 }}
               />
             </label>
-          )}
-
-          {upload.error && (
-            <p role="alert" className="mt-2 text-xs text-red-600">
-              {upload.error}
-            </p>
           )}
         </div>
 
@@ -231,7 +265,7 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
           disabled={isSubmitting}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
-          {submitEvidence.isPending ? (
+          {isSubmitting ? (
             <LoaderCircle size={17} className="animate-spin" />
           ) : (
             <Send size={17} />

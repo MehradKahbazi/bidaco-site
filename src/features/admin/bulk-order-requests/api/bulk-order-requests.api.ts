@@ -51,23 +51,43 @@ export async function getAdminBulkOrderRequest(
 }
 
 /**
- * Adds payment evidence to a bulk order request.
+ * Adds administrator-submitted payment evidence and an optional receipt image.
  *
  * @param requestId - Identifier of the target request.
- * @param payload - Tracking number, receipt media, and optional description.
+ * @param payload - Tracking number, receipt file, and optional description.
  * @returns The created payment evidence.
  */
 export async function addAdminBulkOrderPaymentEvidence(
   requestId: number,
-  payload: CreateBulkOrderPaymentEvidencePayload,
+  payload: CreateBulkOrderPaymentEvidencePayload & {
+    receiptFile?: File;
+  },
 ): Promise<AdminBulkOrderRequest["paymentEvidences"][number]> {
+  const formData = new FormData();
+
+  if (payload.trackingNumber) {
+    formData.append("trackingNumber", payload.trackingNumber);
+  }
+
+  if (payload.description) {
+    formData.append("description", payload.description);
+  }
+
+  if (payload.receiptMediaId) {
+    formData.append("receiptMediaId", String(payload.receiptMediaId));
+  }
+
+  if (payload.receiptFile) {
+    formData.append("file", payload.receiptFile);
+  }
+
   const response = await clientApi<
     BulkOrderRequestApiResponse<
       AdminBulkOrderRequest["paymentEvidences"][number]
     >
   >(`/admin/bulk-order-requests/${requestId}/payment-evidence`, {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: formData,
   });
 
   return response.data;
