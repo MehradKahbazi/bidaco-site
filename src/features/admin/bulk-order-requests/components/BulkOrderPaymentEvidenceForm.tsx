@@ -49,6 +49,7 @@ function getReceiptPreviewUrl(path: string, mediaBaseUrl: string): string {
  * @remarks
  * The receipt is uploaded through the existing media library.
  * Only its Media ID is submitted with the evidence payload.
+ * Only one receipt image is allowed for each bulk order request.
  */
 export default function BulkOrderPaymentEvidenceForm({
   requestId,
@@ -60,6 +61,8 @@ export default function BulkOrderPaymentEvidenceForm({
 
   const upload = useBulkOrderReceiptUpload();
   const addEvidence = useAddAdminBulkOrderPaymentEvidence();
+
+  const isSubmitting = upload.uploading || addEvidence.isPending;
 
   const receiptPreviewUrl = upload.receipt
     ? getReceiptPreviewUrl(upload.receipt.path, mediaBaseUrl)
@@ -73,6 +76,10 @@ export default function BulkOrderPaymentEvidenceForm({
    */
   function handleSubmit(event: React.FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+
+    if (isSubmitting) {
+      return;
+    }
 
     const normalizedTrackingNumber = trackingNumber.trim();
     const normalizedDescription = description.trim();
@@ -114,6 +121,14 @@ export default function BulkOrderPaymentEvidenceForm({
         <h2 className="font-bold text-gray-800">ثبت مدرک پرداخت توسط ادمین</h2>
       </div>
 
+      <div className="mb-5 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
+        <FileImage size={18} className="mt-0.5 shrink-0 text-amber-700" />
+        <p className="text-sm leading-6 text-amber-800">
+          برای هر درخواست فقط امکان آپلود یک تصویر رسید وجود دارد؛ لطفاً تمام
+          فیش‌ها را در یک تصویر قرار دهید.
+        </p>
+      </div>
+
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
@@ -128,9 +143,10 @@ export default function BulkOrderPaymentEvidenceForm({
             value={trackingNumber}
             onChange={(event) => setTrackingNumber(event.target.value)}
             maxLength={150}
+            disabled={isSubmitting}
             dir="ltr"
             placeholder="Payment tracking number"
-            className="h-11 w-full rounded-xl border border-[#eae9e3] px-3 text-left text-sm outline-none transition focus:border-[#78936e]"
+            className="h-11 w-full rounded-xl border border-[#eae9e3] px-3 text-left text-sm outline-none transition focus:border-[#78936e] disabled:cursor-not-allowed disabled:bg-gray-50"
           />
         </div>
 
@@ -147,8 +163,9 @@ export default function BulkOrderPaymentEvidenceForm({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
+            disabled={isSubmitting}
             placeholder="توضیحات تکمیلی درباره پرداخت..."
-            className="w-full resize-y rounded-xl border border-[#eae9e3] px-3 py-2.5 text-sm leading-6 outline-none transition focus:border-[#78936e]"
+            className="w-full resize-y rounded-xl border border-[#eae9e3] px-3 py-2.5 text-sm leading-6 outline-none transition focus:border-[#78936e] disabled:cursor-not-allowed disabled:bg-gray-50"
           />
         </div>
 
@@ -178,7 +195,8 @@ export default function BulkOrderPaymentEvidenceForm({
               <button
                 type="button"
                 onClick={upload.clearReceipt}
-                className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
+                disabled={isSubmitting}
+                className="rounded-lg p-2 text-gray-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="حذف رسید انتخاب‌شده"
               >
                 <X size={17} />
@@ -208,7 +226,7 @@ export default function BulkOrderPaymentEvidenceForm({
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
-                disabled={upload.uploading || addEvidence.isPending}
+                disabled={isSubmitting}
                 className="hidden"
                 onChange={(event) => {
                   const file = event.currentTarget.files?.[0];
@@ -232,10 +250,10 @@ export default function BulkOrderPaymentEvidenceForm({
 
         <button
           type="submit"
-          disabled={upload.uploading || addEvidence.isPending}
+          disabled={isSubmitting}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {addEvidence.isPending ? (
+          {isSubmitting ? (
             <LoaderCircle size={17} className="animate-spin" />
           ) : (
             <Send size={16} />

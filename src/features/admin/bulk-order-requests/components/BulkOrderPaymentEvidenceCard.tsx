@@ -5,6 +5,7 @@ import {
   Clock3,
   FileImage,
   Hash,
+  LoaderCircle,
   ShieldCheck,
   UserRound,
   XCircle,
@@ -69,12 +70,18 @@ export default function BulkOrderPaymentEvidenceCard({
     : "";
 
   const submitterName = [
-    evidence.submittedBy.firstName,
-    evidence.submittedBy.lastName,
+    evidence.submittedBy?.firstName,
+    evidence.submittedBy?.lastName,
   ]
     .filter(Boolean)
     .join(" ")
     .trim();
+
+  const submitterLabel =
+    submitterName ||
+    (evidence.submittedBy?.id
+      ? `کاربر ${evidence.submittedBy.id.toLocaleString("fa-IR")}`
+      : "نامشخص");
 
   return (
     <article className="rounded-2xl border border-[#eae9e3] bg-white p-5">
@@ -82,6 +89,7 @@ export default function BulkOrderPaymentEvidenceCard({
         <div>
           <div className="flex items-center gap-2">
             <ShieldCheck size={18} className="text-[#78936e]" />
+
             <h3 className="font-bold text-gray-800">
               مدرک پرداخت #{evidence.id.toLocaleString("fa-IR")}
             </h3>
@@ -105,7 +113,7 @@ export default function BulkOrderPaymentEvidenceCard({
         <BulkOrderEvidenceInfo
           icon={UserRound}
           label="ثبت‌کننده"
-          value={submitterName || `کاربر ${evidence.submittedBy.id}`}
+          value={submitterLabel}
         />
 
         <BulkOrderEvidenceInfo
@@ -130,7 +138,7 @@ export default function BulkOrderPaymentEvidenceCard({
             توضیحات ثبت‌کننده
           </p>
 
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
             {evidence.description}
           </p>
         </div>
@@ -147,12 +155,13 @@ export default function BulkOrderPaymentEvidenceCard({
             href={receiptUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex max-w-full items-center gap-3"
+            className="inline-flex max-w-full flex-wrap items-center gap-3"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={receiptUrl}
               alt="تصویر رسید پرداخت"
+              loading="lazy"
               className="size-24 rounded-lg border border-[#eae9e3] object-cover"
             />
 
@@ -165,12 +174,16 @@ export default function BulkOrderPaymentEvidenceCard({
 
       {evidence.reviewedAt && (
         <div className="mt-4 rounded-xl bg-[#f7f8f5] p-3">
-          <p className="text-xs text-gray-500">
-            بررسی‌شده در {formatBulkOrderDate(evidence.reviewedAt)}
-          </p>
+          <div className="flex items-center gap-2">
+            <ShieldCheck size={15} className="text-[#78936e]" />
+
+            <p className="text-xs font-medium text-gray-600">
+              تاریخ بررسی: {formatBulkOrderDate(evidence.reviewedAt)}
+            </p>
+          </div>
 
           {evidence.reviewNote && (
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">
+            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
               {evidence.reviewNote}
             </p>
           )}
@@ -185,7 +198,11 @@ export default function BulkOrderPaymentEvidenceCard({
             disabled={reviewing}
             className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <CheckCircle2 size={16} />
+            {reviewing ? (
+              <LoaderCircle size={16} className="animate-spin" />
+            ) : (
+              <CheckCircle2 size={16} />
+            )}
             تأیید مدرک
           </button>
 

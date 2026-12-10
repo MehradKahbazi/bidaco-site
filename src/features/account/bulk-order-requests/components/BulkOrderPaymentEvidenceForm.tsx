@@ -22,6 +22,10 @@ type Props = {
  *
  * @param props - Bulk order request identifier.
  * @returns Customer payment evidence form.
+ *
+ * @remarks
+ * Only one receipt image can be submitted for each bulk order request.
+ * Customers must combine all payment slips into a single image before uploading.
  */
 export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
   const [trackingNumber, setTrackingNumber] = useState("");
@@ -30,6 +34,8 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
 
   const upload = useCustomerBulkOrderReceiptUpload(requestId);
   const submitEvidence = useSubmitMyBulkOrderPaymentEvidence();
+
+  const isSubmitting = upload.uploading || submitEvidence.isPending;
 
   /**
    * Submits the uploaded receipt reference and optional tracking details.
@@ -41,9 +47,14 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
     event.preventDefault();
 
     const tracking = trackingNumber.trim();
+    const trimmedDescription = description.trim();
 
     if (!tracking && !upload.receipt) {
       setValidationError("شماره پیگیری یا تصویر رسید را وارد کنید.");
+      return;
+    }
+
+    if (isSubmitting) {
       return;
     }
 
@@ -55,7 +66,7 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
         payload: {
           ...(tracking ? { trackingNumber: tracking } : {}),
           ...(upload.receipt ? { receiptMediaId: upload.receipt.id } : {}),
-          ...(description.trim() ? { description: description.trim() } : {}),
+          ...(trimmedDescription ? { description: trimmedDescription } : {}),
         },
       },
       {
@@ -72,12 +83,21 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
     <section className="rounded-2xl border border-[#dce8d6] bg-white p-5 sm:p-6">
       <div className="mb-5 flex items-center gap-2">
         <Paperclip size={18} className="text-[#78936e]" />
+
         <div>
           <h2 className="font-bold text-[#123f35]">ثبت اطلاعات پرداخت</h2>
-          <p className="mt-1 text-xs text-gray-500">
+
+          <p className="mt-1 text-xs leading-6 text-gray-500">
             شماره پیگیری یا تصویر رسید کافی است؛ می‌توانید هر دو را ثبت کنید.
           </p>
         </div>
+      </div>
+
+      <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3">
+        <p className="text-xs leading-6 text-amber-800">
+          برای هر درخواست فقط امکان آپلود یک تصویر رسید وجود دارد. لطفاً تمام
+          فیش‌های پرداخت را در یک تصویر قرار دهید و سپس آن را بارگذاری کنید.
+        </p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -92,11 +112,15 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
           <input
             id="customer-bulk-tracking"
             value={trackingNumber}
-            onChange={(event) => setTrackingNumber(event.target.value)}
+            onChange={(event) => {
+              setTrackingNumber(event.target.value);
+              setValidationError("");
+            }}
             maxLength={150}
             dir="ltr"
             placeholder="شماره پیگیری بانکی"
-            className="h-11 w-full rounded-xl border border-[#eae9e3] px-3 text-left text-sm outline-none focus:border-[#78936e]"
+            disabled={isSubmitting}
+            className="h-11 w-full rounded-xl border border-[#eae9e3] px-3 text-left text-sm outline-none focus:border-[#78936e] disabled:cursor-not-allowed disabled:bg-gray-50"
           />
         </div>
 
@@ -114,8 +138,9 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
             onChange={(event) => setDescription(event.target.value)}
             rows={3}
             maxLength={1000}
+            disabled={isSubmitting}
             placeholder="در صورت نیاز توضیحات پرداخت را بنویسید..."
-            className="w-full resize-y rounded-xl border border-[#eae9e3] px-3 py-2.5 text-sm leading-6 outline-none focus:border-[#78936e]"
+            className="w-full resize-y rounded-xl border border-[#eae9e3] px-3 py-2.5 text-sm leading-6 outline-none focus:border-[#78936e] disabled:cursor-not-allowed disabled:bg-gray-50"
           />
         </div>
 
@@ -128,13 +153,15 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
             <div className="flex items-center justify-between gap-3 rounded-xl border border-[#dce8d6] bg-[#f7faf5] p-3">
               <div className="flex min-w-0 items-center gap-2 text-sm text-[#315b3d]">
                 <FileImage size={18} />
+
                 <span className="truncate">تصویر رسید با موفقیت آپلود شد.</span>
               </div>
 
               <button
                 type="button"
                 onClick={upload.clear}
-                className="rounded-lg p-2 text-gray-500 hover:bg-white"
+                disabled={isSubmitting}
+                className="rounded-lg p-2 text-gray-500 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="حذف تصویر انتخاب‌شده"
               >
                 <X size={17} />
@@ -160,7 +187,7 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
                 type="file"
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 className="sr-only"
-                disabled={upload.uploading || submitEvidence.isPending}
+                disabled={isSubmitting}
                 onChange={(event) => {
                   const file = event.target.files?.[0];
 
@@ -201,7 +228,7 @@ export default function BulkOrderPaymentEvidenceForm({ requestId }: Props) {
 
         <button
           type="submit"
-          disabled={upload.uploading || submitEvidence.isPending}
+          disabled={isSubmitting}
           className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           {submitEvidence.isPending ? (
