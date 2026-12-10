@@ -56,6 +56,7 @@ function getReceiptImageUrl(path: string, mediaBaseUrl: string): string {
  * @remarks
  * Only PENDING evidence can be reviewed.
  * Reviewing evidence does not confirm the parent request.
+ * Submitter and reviewer information are displayed independently.
  */
 export default function BulkOrderPaymentEvidenceCard({
   evidence,
@@ -81,6 +82,20 @@ export default function BulkOrderPaymentEvidenceCard({
     submitterName ||
     (evidence.submittedBy?.id
       ? `کاربر ${evidence.submittedBy.id.toLocaleString("fa-IR")}`
+      : "نامشخص");
+
+  const reviewerName = [
+    evidence.reviewedBy?.firstName,
+    evidence.reviewedBy?.lastName,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  const reviewerLabel =
+    reviewerName ||
+    (evidence.reviewedBy?.id
+      ? `کاربر ${evidence.reviewedBy.id.toLocaleString("fa-IR")}`
       : "نامشخص");
 
   return (
@@ -173,17 +188,21 @@ export default function BulkOrderPaymentEvidenceCard({
       )}
 
       {evidence.reviewedAt && (
-        <div className="mt-4 rounded-xl bg-[#f7f8f5] p-3">
+        <div className="mt-4 space-y-3 rounded-xl bg-[#f7f8f5] p-3">
           <div className="flex items-center gap-2">
             <ShieldCheck size={15} className="text-[#78936e]" />
 
             <p className="text-xs font-medium text-gray-600">
-              تاریخ بررسی: {formatBulkOrderDate(evidence.reviewedAt)}
+              بررسی‌شده توسط: {reviewerLabel}
             </p>
           </div>
 
+          <p className="text-xs text-gray-500">
+            تاریخ بررسی: {formatBulkOrderDate(evidence.reviewedAt)}
+          </p>
+
           {evidence.reviewNote && (
-            <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
+            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-gray-700">
               {evidence.reviewNote}
             </p>
           )}
