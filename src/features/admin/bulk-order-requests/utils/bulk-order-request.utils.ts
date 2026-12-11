@@ -61,6 +61,8 @@ export function getBulkOrderStatusLabel(
     AWAITING_PAYMENT: "در انتظار پرداخت",
     PAYMENT_UNDER_REVIEW: "در انتظار بررسی پرداخت",
     CONFIRMED: "تأیید نهایی شده",
+    SHIPPED: "ارسال شده",
+    DELIVERED: "تحویل شده",
     REJECTED: "رد شده",
     CANCELLED: "لغو شده",
   };
@@ -99,6 +101,8 @@ export function getBulkOrderStatusClasses(
     AWAITING_PAYMENT: "bg-amber-50 text-amber-700",
     PAYMENT_UNDER_REVIEW: "bg-blue-50 text-blue-700",
     CONFIRMED: "bg-emerald-50 text-emerald-700",
+    SHIPPED: "bg-sky-50 text-sky-700",
+    DELIVERED: "bg-green-50 text-green-700",
     REJECTED: "bg-red-50 text-red-700",
     CANCELLED: "bg-slate-100 text-slate-600",
   };
@@ -107,10 +111,10 @@ export function getBulkOrderStatusClasses(
 }
 
 /**
- * Resolves the CSS classes for a payment evidence status.
+ * Returns the Persian label for a payment evidence status.
  *
  * @param status - Payment evidence review status.
- * @returns Tailwind classes for the status badge.
+ * @returns Localized evidence status label.
  */
 export function getPaymentEvidenceStatusClasses(
   status: PaymentEvidenceStatus,

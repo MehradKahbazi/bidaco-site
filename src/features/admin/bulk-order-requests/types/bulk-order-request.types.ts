@@ -7,6 +7,8 @@ export type BulkOrderRequestStatus =
   | "AWAITING_PAYMENT"
   | "PAYMENT_UNDER_REVIEW"
   | "CONFIRMED"
+  | "SHIPPED"
+  | "DELIVERED"
   | "REJECTED"
   | "CANCELLED";
 
@@ -23,6 +25,15 @@ export interface BulkOrderRequestCustomer {
   lastName: string | null;
   mobile: string | null;
   email: string | null;
+}
+
+/**
+ * Represents an administrator associated with a request action.
+ */
+export interface BulkOrderRequestAdmin {
+  id: number;
+  firstName: string | null;
+  lastName: string | null;
 }
 
 /**
@@ -63,16 +74,8 @@ export interface BulkOrderRequestPaymentEvidence {
   reviewedAt: string | null;
   reviewNote: string | null;
   createdAt: string;
-  submittedBy: {
-    id: number;
-    firstName: string | null;
-    lastName: string | null;
-  };
-  reviewedBy: {
-    id: number;
-    firstName: string | null;
-    lastName: string | null;
-  } | null;
+  submittedBy: BulkOrderRequestAdmin;
+  reviewedBy: BulkOrderRequestAdmin | null;
 }
 
 /**
@@ -90,6 +93,13 @@ export interface AdminBulkOrderRequest {
   createdAt: string;
   updatedAt: string;
 
+  trackingNumber: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+
+  shippedBy: BulkOrderRequestAdmin | null;
+  deliveredBy: BulkOrderRequestAdmin | null;
+
   customer: BulkOrderRequestCustomer;
 
   addressId: number | null;
@@ -101,11 +111,7 @@ export interface AdminBulkOrderRequest {
   items: BulkOrderRequestItem[];
   paymentEvidences: BulkOrderRequestPaymentEvidence[];
 
-  reviewedBy: {
-    id: number;
-    firstName: string | null;
-    lastName: string | null;
-  } | null;
+  reviewedBy: BulkOrderRequestAdmin | null;
 }
 
 /**
@@ -127,7 +133,7 @@ export interface CreateBulkOrderPaymentEvidencePayload {
 }
 
 /**
- * Defines the payload used to review payment evidence.
+ * Defines the payload used to review one payment evidence.
  */
 export interface ReviewBulkOrderPaymentEvidencePayload {
   status: "VERIFIED" | "REJECTED";
@@ -139,4 +145,11 @@ export interface ReviewBulkOrderPaymentEvidencePayload {
  */
 export interface RejectBulkOrderRequestPayload {
   reason: string;
+}
+
+/**
+ * Defines shipment information submitted by an administrator.
+ */
+export interface ShipBulkOrderRequestPayload {
+  trackingNumber?: string;
 }

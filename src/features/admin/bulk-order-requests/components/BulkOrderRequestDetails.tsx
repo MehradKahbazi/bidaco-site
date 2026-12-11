@@ -20,6 +20,7 @@ import BulkOrderPaymentEvidenceForm from "./BulkOrderPaymentEvidenceForm";
 import BulkOrderRequestDecisionPanel from "./BulkOrderRequestDecisionPanel";
 import BulkOrderRequestItemsCard from "./BulkOrderRequestItemsCard";
 import BulkOrderRequestSummary from "./BulkOrderRequestSummary";
+import BulkOrderRequestShipmentPanel from "./shipment/BulkOrderRequestShipmentPanel";
 
 /**
  * Displays the complete administrative view of one bulk order request.
@@ -154,6 +155,8 @@ export default function BulkOrderRequestDetails({
       />
 
       <BulkOrderRequestItemsCard items={request.items} />
+
+      <BulkOrderRequestShipmentPanel request={request} />
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">

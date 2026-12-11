@@ -6,16 +6,19 @@ import {
   addAdminBulkOrderPaymentEvidence,
   bulkOrderRequestKeys,
   confirmAdminBulkOrderRequest,
+  deliverAdminBulkOrderRequest,
   getAdminBulkOrderRequest,
   getAdminBulkOrderRequests,
   rejectAdminBulkOrderRequest,
   reviewAdminBulkOrderPaymentEvidence,
+  shipAdminBulkOrderRequest,
 } from "../api/bulk-order-requests.api";
 
 import type {
   CreateBulkOrderPaymentEvidencePayload,
   RejectBulkOrderRequestPayload,
   ReviewBulkOrderPaymentEvidencePayload,
+  ShipBulkOrderRequestPayload,
 } from "../types/bulk-order-request.types";
 
 /**
@@ -125,6 +128,36 @@ export function useRejectAdminBulkOrderRequest() {
       requestId: number;
       payload: RejectBulkOrderRequestPayload;
     }) => rejectAdminBulkOrderRequest(requestId, payload),
+    onSuccess: () => invalidateBulkOrderRequestQueries(queryClient),
+  });
+}
+
+/**
+ * Registers shipment of a confirmed bulk order request.
+ */
+export function useShipAdminBulkOrderRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      requestId,
+      payload,
+    }: {
+      requestId: number;
+      payload: ShipBulkOrderRequestPayload;
+    }) => shipAdminBulkOrderRequest(requestId, payload),
+    onSuccess: () => invalidateBulkOrderRequestQueries(queryClient),
+  });
+}
+
+/**
+ * Confirms delivery of a shipped bulk order request.
+ */
+export function useDeliverAdminBulkOrderRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (requestId: number) => deliverAdminBulkOrderRequest(requestId),
     onSuccess: () => invalidateBulkOrderRequestQueries(queryClient),
   });
 }

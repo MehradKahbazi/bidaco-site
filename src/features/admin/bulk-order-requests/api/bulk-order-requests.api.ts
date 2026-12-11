@@ -6,6 +6,7 @@ import type {
   CreateBulkOrderPaymentEvidencePayload,
   RejectBulkOrderRequestPayload,
   ReviewBulkOrderPaymentEvidencePayload,
+  ShipBulkOrderRequestPayload,
 } from "../types/bulk-order-request.types";
 
 /**
@@ -152,6 +153,45 @@ export async function rejectAdminBulkOrderRequest(
   >(`/admin/bulk-order-requests/${requestId}/reject`, {
     method: "PATCH",
     body: JSON.stringify(payload),
+  });
+
+  return response.data;
+}
+
+/**
+ * Registers shipment of a confirmed bulk order request.
+ *
+ * @param requestId - Identifier of the request to ship.
+ * @param payload - Optional carrier tracking number.
+ * @returns The updated request.
+ */
+export async function shipAdminBulkOrderRequest(
+  requestId: number,
+  payload: ShipBulkOrderRequestPayload,
+): Promise<AdminBulkOrderRequest> {
+  const response = await clientApi<
+    BulkOrderRequestApiResponse<AdminBulkOrderRequest>
+  >(`/admin/bulk-order-requests/${requestId}/ship`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+
+  return response.data;
+}
+
+/**
+ * Marks a shipped bulk order request as delivered.
+ *
+ * @param requestId - Identifier of the request to deliver.
+ * @returns The updated request.
+ */
+export async function deliverAdminBulkOrderRequest(
+  requestId: number,
+): Promise<AdminBulkOrderRequest> {
+  const response = await clientApi<
+    BulkOrderRequestApiResponse<AdminBulkOrderRequest>
+  >(`/admin/bulk-order-requests/${requestId}/deliver`, {
+    method: "PATCH",
   });
 
   return response.data;
