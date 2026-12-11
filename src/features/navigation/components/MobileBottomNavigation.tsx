@@ -1,4 +1,5 @@
 import Link from "next/link";
+
 import {
   Leaf,
   PackageCheck,
@@ -7,14 +8,22 @@ import {
   UserRound,
 } from "lucide-react";
 
+/**
+ * Navigation destinations displayed in the mobile bottom navigation.
+ */
 const items = [
   { title: "خانه", Icon: Leaf, href: "/" },
   { title: "دسته‌ها", Icon: PackageCheck, href: "/categories" },
-  { title: "جست‌وجو", Icon: Search, href: "/products" },
+  { title: "جست‌وجو", Icon: Search, href: "/search" },
   { title: "سبد خرید", Icon: ShoppingCart, href: "/products" },
   { title: "حساب من", Icon: UserRound, href: "/account" },
 ];
 
+/**
+ * Renders the fixed mobile storefront navigation.
+ *
+ * @returns Mobile bottom navigation with links to the main storefront areas.
+ */
 export default function MobileBottomNavigation() {
   return (
     <nav

@@ -12,7 +12,9 @@ import type {
   StorefrontProduct,
 } from "../types/product.types";
 
-/** Supported sorting options for public product listings. */
+/**
+ * Supported sorting options for public product listings.
+ */
 export type ProductSortOrder =
   | "newest"
   | "popular"
@@ -20,21 +22,16 @@ export type ProductSortOrder =
   | "price-asc"
   | "price-desc";
 
-/** Query parameters supported by public product listing endpoints. */
+/**
+ * Query options supported by the public products API.
+ */
 export interface ProductListQuery {
-  /** One-based page number. */
   page?: number;
-  /** Number of products per page. */
   limit?: number;
-  /** Restrict results to products with available inventory. */
-  inStock?: boolean;
-  /** Search phrase. */
   q?: string;
-  /** Minimum product price. */
+  inStock?: boolean;
   minPrice?: number;
-  /** Maximum product price. */
   maxPrice?: number;
-  /** Product sorting order. */
   sort?: ProductSortOrder;
 }
 
@@ -42,12 +39,12 @@ export interface ProductListQuery {
 const API_BASE_URL = process.env.API_BASE_URL;
 
 /**
- * Sends a public GET request to the NestJS products API.
+ * Sends a public GET request to the products API.
  *
  * @typeParam T - Expected response payload type.
- * @param path - API path relative to the configured backend URL.
+ * @param path - API path relative to the configured backend base URL.
  * @returns Parsed response data and pagination metadata.
- * @throws ProductApiError when the request or response is invalid.
+ * @throws ProductApiError when the network request or API response fails.
  */
 async function requestProductApi<T>(
   path: string,
@@ -63,7 +60,9 @@ async function requestProductApi<T>(
       `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
       {
         method: "GET",
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+        },
         cache: "no-store",
       },
     );
@@ -97,8 +96,9 @@ async function requestProductApi<T>(
 /**
  * Serializes product listing options into a URL query string.
  *
- * @param query - Pagination, search, filtering and sorting options.
- * @returns Encoded query string.
+ * @param query - Pagination, search, price, stock and sorting options.
+ * @returns Encoded query string, including a leading question mark when
+ *          at least one option is provided.
  */
 function buildProductQuery(query: ProductListQuery = {}): string {
   const params = new URLSearchParams();
@@ -111,12 +111,12 @@ function buildProductQuery(query: ProductListQuery = {}): string {
     params.set("limit", String(query.limit));
   }
 
-  if (query.inStock !== undefined) {
-    params.set("inStock", String(query.inStock));
-  }
-
   if (query.q?.trim()) {
     params.set("q", query.q.trim());
+  }
+
+  if (query.inStock !== undefined) {
+    params.set("inStock", String(query.inStock));
   }
 
   if (query.minPrice !== undefined) {
@@ -137,16 +137,18 @@ function buildProductQuery(query: ProductListQuery = {}): string {
 }
 
 /**
- * Converts a public listing response into the storefront result shape.
+ * Retrieves featured active products for the storefront home page.
  *
- * @param response - Parsed API response.
- * @returns Products and pagination metadata.
- * @throws ProductApiError when pagination metadata is missing.
+ * @param query - Optional pagination and filtering options.
+ * @returns Featured products and their pagination metadata.
  */
-function toProductListResult(response: {
-  data: StorefrontProduct[];
-  meta: ProductPaginationMeta | null;
-}): ProductListResult {
+export async function getFeaturedProducts(
+  query: ProductListQuery = {},
+): Promise<ProductListResult> {
+  const response = await requestProductApi<StorefrontProduct[]>(
+    `/products/featured${buildProductQuery(query)}`,
+  );
+
   if (!response.meta) {
     throw new ProductApiError(
       "اطلاعات صفحه‌بندی محصولات در پاسخ سرور موجود نیست",
@@ -161,26 +163,10 @@ function toProductListResult(response: {
 }
 
 /**
- * Retrieves featured active products.
+ * Retrieves active products with server-side filtering and pagination.
  *
- * @param query - Optional listing parameters.
- * @returns Featured products and pagination metadata.
- */
-export async function getFeaturedProducts(
-  query: ProductListQuery = {},
-): Promise<ProductListResult> {
-  const response = await requestProductApi<StorefrontProduct[]>(
-    `/products/featured${buildProductQuery(query)}`,
-  );
-
-  return toProductListResult(response);
-}
-
-/**
- * Retrieves active products from the public catalog.
- *
- * @param query - Optional listing parameters.
- * @returns Products and pagination metadata.
+ * @param query - Pagination, search, price, stock and sorting options.
+ * @returns Products and their pagination metadata.
  */
 export async function getProducts(
   query: ProductListQuery = {},
@@ -189,15 +175,25 @@ export async function getProducts(
     `/products${buildProductQuery(query)}`,
   );
 
-  return toProductListResult(response);
+  if (!response.meta) {
+    throw new ProductApiError(
+      "اطلاعات صفحه‌بندی محصولات در پاسخ سرور موجود نیست",
+      502,
+    );
+  }
+
+  return {
+    items: response.data,
+    meta: response.meta,
+  };
 }
 
 /**
- * Retrieves active products assigned to a category.
+ * Retrieves active products assigned to an active category.
  *
- * @param slug - Category slug.
- * @param query - Optional pagination, filtering and sorting parameters.
- * @returns Matching products and pagination metadata.
+ * @param slug - Category slug used by the backend relation query.
+ * @param query - Pagination, search, price, stock and sorting options.
+ * @returns Products and their pagination metadata.
  */
 export async function getProductsByCategory(
   slug: string,
@@ -207,7 +203,17 @@ export async function getProductsByCategory(
     `/products/category/${encodeURIComponent(slug)}${buildProductQuery(query)}`,
   );
 
-  return toProductListResult(response);
+  if (!response.meta) {
+    throw new ProductApiError(
+      "اطلاعات صفحه‌بندی محصولات در پاسخ سرور موجود نیست",
+      502,
+    );
+  }
+
+  return {
+    items: response.data,
+    meta: response.meta,
+  };
 }
 
 /**

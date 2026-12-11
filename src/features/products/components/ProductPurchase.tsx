@@ -26,8 +26,9 @@ type ProductPurchaseProps = {
  * @param price Numeric price in the store currency.
  * @returns Formatted price string.
  */
-const formatPrice = (price: number) =>
-  new Intl.NumberFormat("fa-IR").format(price);
+function formatPrice(price: number): string {
+  return new Intl.NumberFormat("fa-IR").format(price);
+}
 
 /**
  * Returns a valid minimum quantity for a product variant.
@@ -50,10 +51,33 @@ function getQuantityStep(variant?: StorefrontProductVariant): number {
 }
 
 /**
+ * Selects the best initial variant for the purchase panel.
+ *
+ * An available default variant takes priority. If the default variant
+ * is unavailable, the first available variant is selected instead.
+ *
+ * @param variants Product purchase variants.
+ * @returns The selected variant identifier, or an empty string.
+ */
+function getInitialVariantId(variants: StorefrontProductVariant[]): string {
+  const selectedVariant =
+    variants.find((variant) => variant.isDefault && variant.available) ??
+    variants.find((variant) => variant.available) ??
+    variants.find((variant) => variant.isDefault) ??
+    variants[0];
+
+  return selectedVariant ? String(selectedVariant.id) : "";
+}
+
+/**
  * Renders product variant selection, quantity controls and price summary.
  *
  * Adds the selected variant and quantity to the authenticated customer's
  * shopping cart through the cart API.
+ *
+ * The online purchase limit is displayed for customer guidance but does
+ * not restrict cart quantities. The cart and checkout flow handle the
+ * split between online purchases and bulk order requests.
  *
  * @param props Product price, availability and variant information.
  * @returns Interactive product purchase panel.
@@ -65,20 +89,17 @@ export default function ProductPurchase({
   available,
 }: ProductPurchaseProps) {
   const [selectedVariantId, setSelectedVariantId] = useState<string>(() =>
-    String(
-      variants.find((variant) => variant.isDefault)?.id ??
-        variants[0]?.id ??
-        "",
-    ),
+    getInitialVariantId(variants),
   );
 
-  const [quantity, setQuantity] = useState<number>(() =>
-    getMinimumQuantity(
-      variants.find((variant) => String(variant.id) === selectedVariantId) ??
-        variants.find((variant) => variant.isDefault) ??
-        variants[0],
-    ),
-  );
+  const [quantity, setQuantity] = useState<number>(() => {
+    const initialVariantId = getInitialVariantId(variants);
+    const initialVariant = variants.find(
+      (variant) => String(variant.id) === initialVariantId,
+    );
+
+    return getMinimumQuantity(initialVariant);
+  });
 
   const [feedback, setFeedback] = useState("");
 
@@ -112,10 +133,14 @@ export default function ProductPurchase({
    *
    * @param variantId Identifier of the selected variant.
    */
-  const handleVariantChange = (variantId: string) => {
+  const handleVariantChange = (variantId: string): void => {
     const nextVariant = variants.find(
       (variant) => String(variant.id) === variantId,
     );
+
+    if (!nextVariant || !nextVariant.available) {
+      return;
+    }
 
     setSelectedVariantId(variantId);
     setQuantity(getMinimumQuantity(nextVariant));
@@ -123,11 +148,14 @@ export default function ProductPurchase({
   };
 
   /**
-   * Changes quantity while respecting minimum, step and upper limit.
+   * Changes quantity while respecting minimum, step and the UI upper limit.
+   *
+   * The maximum online purchase quantity is intentionally not used as
+   * a quantity limit because larger quantities are handled by checkout.
    *
    * @param direction Quantity adjustment direction.
    */
-  const handleQuantityChange = (direction: "increase" | "decrease") => {
+  const handleQuantityChange = (direction: "increase" | "decrease"): void => {
     const minimum = getMinimumQuantity(selectedVariant);
     const step = getQuantityStep(selectedVariant);
 
@@ -147,7 +175,7 @@ export default function ProductPurchase({
    * Quantities above the online purchase limit are allowed because
    * the customer will choose the purchase method in the cart flow.
    */
-  const handleAddToCart = () => {
+  const handleAddToCart = (): void => {
     if (!canPurchase || !selectedVariant || addCartItemMutation.isPending) {
       return;
     }
@@ -270,6 +298,22 @@ export default function ProductPurchase({
           <p className="rounded-xl bg-[#f8f8f4] px-4 py-3 text-sm text-[#777970]">
             در حال حاضر گزینه‌ای برای خرید این محصول ثبت نشده است.
           </p>
+        )}
+
+        {selectedVariant && selectedVariant.available && (
+          <div className="mt-4 rounded-xl bg-[#f6f7f2] px-3 py-3">
+            <p className="text-xs leading-6 text-[#62675f]">
+              حداکثر تعداد قابل پرداخت آنلاین برای این بسته:
+              <span className="mx-1 font-bold text-[#123f35]">
+                {formatPrice(selectedVariant.maxOnlineOrderQuantity)}
+              </span>
+              عدد
+            </p>
+            <p className="mt-1 text-xs leading-6 text-[#777970]">
+              برای تعداد بیشتر می‌توانی در سبد خرید، سفارش ترکیبی یا عمده را
+              انتخاب کنی.
+            </p>
+          </div>
         )}
 
         <div className="mt-5 flex items-center justify-between gap-4">

@@ -10,6 +10,7 @@ import type {
 /**
  * Extracts the payload from the standard API response envelope.
  *
+ * @typeParam T - Expected response data type.
  * @param response - Response returned by the API.
  * @returns The response data.
  */
@@ -295,6 +296,7 @@ export function buildPayload(
       isDefault: variant.isDefault,
       minOrderQuantity: Number(variant.minOrderQuantity),
       orderQuantityStep: Number(variant.orderQuantityStep),
+      maxOnlineOrderQuantity: Number(variant.maxOnlineOrderQuantity),
       sortOrder: Number(variant.sortOrder),
       attributes: buildVariantAttributes(variant),
     };
