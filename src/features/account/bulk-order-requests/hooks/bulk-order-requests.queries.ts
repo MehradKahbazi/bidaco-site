@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
+  cancelMyBulkOrderRequest,
   customerBulkOrderKeys,
   getMyBulkOrderRequest,
   getMyBulkOrderRequests,
@@ -62,6 +63,30 @@ export function useSubmitMyBulkOrderPaymentEvidence() {
         }),
         queryClient.invalidateQueries({
           queryKey: customerBulkOrderKeys.detail(variables.requestId),
+        }),
+      ]);
+    },
+  });
+}
+
+/**
+ * Cancels a customer-owned bulk order request.
+ *
+ * Refreshes the request list and detail after successful cancellation.
+ */
+export function useCancelMyBulkOrderRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (requestId: number) => cancelMyBulkOrderRequest(requestId),
+
+    onSuccess: async (_data, requestId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: customerBulkOrderKeys.list(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: customerBulkOrderKeys.detail(requestId),
         }),
       ]);
     },

@@ -128,3 +128,21 @@ export async function uploadMyBulkOrderReceipt(
 
   return result.data;
 }
+
+/**
+ * Cancels a bulk order request owned by the authenticated customer.
+ *
+ * @param requestId - Identifier of the request to cancel.
+ * @returns The cancelled bulk order request.
+ */
+export async function cancelMyBulkOrderRequest(
+  requestId: number,
+): Promise<CustomerBulkOrderRequest> {
+  const response = await clientApi<
+    CustomerBulkOrderApiResponse<CustomerBulkOrderRequest>
+  >(`/bulk-order-requests/${requestId}/cancel`, {
+    method: "PATCH",
+  });
+
+  return response.data;
+}

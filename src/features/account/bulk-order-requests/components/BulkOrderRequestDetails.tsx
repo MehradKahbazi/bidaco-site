@@ -15,6 +15,7 @@ import BulkOrderDeliveryInfo from "@/features/bulk-order-requests/components/Bul
 import BulkOrderPaymentEvidenceForm from "./BulkOrderPaymentEvidenceForm";
 import BulkOrderPaymentEvidenceItem from "./BulkOrderPaymentEvidenceItem";
 import BulkOrderRequestStatusBadge from "./BulkOrderRequestStatusBadge";
+import BulkOrderRequestLifecyclePanel from "./BulkOrderRequestLifecyclePanel";
 
 type Props = {
   requestId: number;
@@ -151,6 +152,7 @@ export default function BulkOrderRequestDetails({
         address={request.address}
         shippingMethod={request.shippingMethod}
       />
+      <BulkOrderRequestLifecyclePanel request={request} />
 
       <section className="rounded-2xl border border-[#eae9e3] bg-white p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2">

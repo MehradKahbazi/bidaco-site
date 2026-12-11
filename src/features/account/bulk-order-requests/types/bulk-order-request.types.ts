@@ -7,6 +7,8 @@ export type CustomerBulkOrderRequestStatus =
   | "AWAITING_PAYMENT"
   | "PAYMENT_UNDER_REVIEW"
   | "CONFIRMED"
+  | "SHIPPED"
+  | "DELIVERED"
   | "REJECTED"
   | "CANCELLED";
 
@@ -58,6 +60,9 @@ export interface CustomerBulkOrderRequest {
   reviewedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  trackingNumber: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
 
   addressId: number | null;
   address: BulkOrderDeliveryAddress | null;

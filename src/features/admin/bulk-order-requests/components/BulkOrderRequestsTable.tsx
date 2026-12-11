@@ -15,6 +15,8 @@ const statusLabels: Record<BulkOrderRequestStatus, string> = {
   CONFIRMED: "تأیید شده",
   REJECTED: "رد شده",
   CANCELLED: "لغو شده",
+  SHIPPED: "ارسال شده",
+  DELIVERED: "تحویل شده",
 };
 
 /**
