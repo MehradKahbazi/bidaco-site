@@ -233,13 +233,6 @@ export default function BulkOrderRequestDetails({
       {showEvidenceForm && canSubmitEvidence && (
         <BulkOrderPaymentEvidenceForm requestId={request.id} />
       )}
-
-      {request.status === "CONFIRMED" && (
-        <p className="rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
-          درخواست عمده شما تأیید شده است. برای هماهنگی مراحل بعدی با شما تماس
-          گرفته خواهد شد.
-        </p>
-      )}
     </div>
   );
 }
