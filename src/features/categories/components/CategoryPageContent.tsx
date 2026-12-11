@@ -1,132 +1,104 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
 
 import CategoryFilters, { type CategoryFilterState } from "./CategoryFilters";
-
 import CategorySort from "./CategorySort";
 import CategoryPageHeader from "./CategoryPageHeader";
 import CategoryProductCard from "./CategoryProductCard";
 
-import type { StorefrontProduct } from "@/features/products/types/product.types";
+import type { CategoryPageContentProps } from "../types/category-page.types";
+import type { ProductSortOrder } from "@/features/products/api/products.api";
 
+import Link from "next/link";
+
+export type { CategoryPageProduct } from "../types/category-page.types";
 /**
- * Product data prepared by the server for category-page rendering.
- */
-export type CategoryPageProduct = StorefrontProduct & {
-  /** Fully resolved public URL of the primary product image. */
-  imageUrl: string | null;
-};
-
-/**
- * Category information required by the category page.
- */
-type CategoryPageCategory = {
-  /** Category slug. */
-  slug: string;
-
-  /** Category display title. */
-  title: string;
-
-  /** Category description. */
-  description: string;
-
-  /** Category cover image. */
-  image: string;
-};
-
-type CategoryPageContentProps = {
-  /** Current category information. */
-  category: CategoryPageCategory;
-
-  /** Products returned by the public category products API. */
-  products: CategoryPageProduct[];
-
-  /** Total matching products reported by the backend. */
-  totalProducts: number;
-
-  /** Indicates whether loading products from the backend failed. */
-  productsError?: boolean;
-};
-
-/**
- * Default category filter values.
- */
-const initialFilters: CategoryFilterState = {
-  inStockOnly: false,
-  minPrice: 0,
-  maxPrice: 2000000,
-};
-
-/**
- * Converts an API price value into a finite JavaScript number.
+ * Displays category information and server-filtered products.
  *
- * @param price - Numeric or string price returned by the backend.
- * @returns Parsed price, or zero when unavailable.
- */
-function getNumericPrice(price: number | string | null): number {
-  const numericPrice = Number(price);
-
-  return Number.isFinite(numericPrice) ? numericPrice : 0;
-}
-
-/**
- * Displays category information and its real backend products.
- *
- * Price and inventory filters are applied to the products currently
- * returned by the API. Size and grammage filtering are intentionally
- * excluded because the public listing endpoint does not return those
- * attributes.
- *
- * @param props - Category page component properties.
- * @returns Interactive category page.
+ * @param props - Category page data prepared by the server.
+ * @returns Interactive category listing.
  */
 export default function CategoryPageContent({
   category,
   products,
   totalProducts,
+  totalPages,
+  filters,
   productsError = false,
 }: CategoryPageContentProps) {
-  const [filters, setFilters] = useState<CategoryFilterState>(initialFilters);
-
-  const [sort, setSort] = useState("newest");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const [isFilterOpen, setIsFilterOpen] = useState(false);
 
+  const filterState: CategoryFilterState = {
+    inStockOnly: filters.inStock,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+  };
+
   /**
-   * Filters and sorts the products received from the server.
+   * Updates category query parameters and requests a server-rendered page.
+   *
+   * @param updates - Query parameters to update.
+   * @param resetPage - Whether to return to the first page.
    */
-  const filteredProducts = useMemo(() => {
-    const filtered = products.filter((product) => {
-      const price = getNumericPrice(product.price);
+  const updateQuery = (
+    updates: Record<string, string | undefined>,
+    resetPage = true,
+  ) => {
+    const params = new URLSearchParams(searchParams.toString());
 
-      if (filters.inStockOnly && !product.inStock) {
-        return false;
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value === undefined || value === "") {
+        params.delete(key);
+      } else {
+        params.set(key, value);
       }
-
-      if (price < filters.minPrice || price > filters.maxPrice) {
-        return false;
-      }
-
-      return true;
     });
 
-    switch (sort) {
-      case "price-asc":
-        return filtered.sort(
-          (a, b) => getNumericPrice(a.price) - getNumericPrice(b.price),
-        );
-
-      case "price-desc":
-        return filtered.sort(
-          (a, b) => getNumericPrice(b.price) - getNumericPrice(a.price),
-        );
-
-      default:
-        return filtered;
+    if (resetPage) {
+      params.delete("page");
     }
-  }, [products, filters, sort]);
+
+    const query = params.toString();
+
+    router.replace(query ? `${pathname}?${query}` : pathname, {
+      scroll: false,
+    });
+  };
+
+  /**
+   * Applies price and inventory filters through the backend API.
+   *
+   * @param nextFilters - Updated filter values.
+   */
+  const handleFiltersChange = (nextFilters: CategoryFilterState) => {
+    updateQuery({
+      minPrice:
+        nextFilters.minPrice !== undefined
+          ? String(nextFilters.minPrice)
+          : undefined,
+      maxPrice:
+        nextFilters.maxPrice !== undefined
+          ? String(nextFilters.maxPrice)
+          : undefined,
+      inStock: nextFilters.inStockOnly ? "true" : undefined,
+    });
+  };
+
+  /**
+   * Applies a supported backend sorting option.
+   *
+   * @param sort - Selected sorting order.
+   */
+  const handleSortChange = (sort: ProductSortOrder) => {
+    updateQuery({ sort });
+  };
 
   return (
     <main dir="rtl" className="min-h-screen bg-[#fffefb] pb-10">
@@ -135,7 +107,7 @@ export default function CategoryPageContent({
           title={category.title}
           description={category.description}
           image={category.image}
-          productCount={filteredProducts.length}
+          productCount={totalProducts}
         />
 
         <div className="mt-7 flex items-center justify-between gap-3 lg:hidden">
@@ -150,27 +122,27 @@ export default function CategoryPageContent({
             فیلترها
           </button>
 
-          <CategorySort value={sort} onChange={setSort} />
+          <CategorySort value={filters.sort} onChange={handleSortChange} />
         </div>
 
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
           <aside className="hidden lg:block">
             <div className="sticky top-5">
-              <CategoryFilters filters={filters} onChange={setFilters} />
+              <CategoryFilters
+                filters={filterState}
+                onChange={handleFiltersChange}
+              />
             </div>
           </aside>
 
           <section id="products" className="min-w-0">
             <div className="mb-4 hidden items-center justify-between gap-3 lg:flex">
               <p className="text-sm text-[#777970]">
-                نمایش{" "}
-                {new Intl.NumberFormat("fa-IR").format(filteredProducts.length)}{" "}
-                محصول
-                {totalProducts > products.length &&
-                  ` از ${new Intl.NumberFormat("fa-IR").format(totalProducts)}`}
+                نمایش {products.length.toLocaleString("fa-IR")} محصول از{" "}
+                {totalProducts.toLocaleString("fa-IR")}
               </p>
 
-              <CategorySort value={sort} onChange={setSort} />
+              <CategorySort value={filters.sort} onChange={handleSortChange} />
             </div>
 
             {productsError ? (
@@ -178,24 +150,56 @@ export default function CategoryPageContent({
                 <p className="font-semibold text-[#303b32]">
                   دریافت محصولات با مشکل مواجه شد
                 </p>
-
                 <p className="mt-2 text-sm text-[#777970]">
                   لطفاً کمی بعد دوباره تلاش کنید.
                 </p>
               </div>
-            ) : filteredProducts.length > 0 ? (
+            ) : products.length > 0 ? (
               <>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
-                  {filteredProducts.map((product) => (
+                  {products.map((product) => (
                     <CategoryProductCard key={product.id} product={product} />
                   ))}
                 </div>
 
-                {totalProducts > products.length && (
-                  <p className="mt-6 rounded-xl bg-[#f8f8f4] px-4 py-3 text-center text-xs leading-6 text-[#777970]">
-                    در حال حاضر ۱۰۰ محصول اول این دسته‌بندی نمایش داده می‌شود.
-                    صفحه‌بندی در مرحله تکمیل فیلتر و جست‌وجو اضافه خواهد شد.
-                  </p>
+                {totalPages > 1 && (
+                  <nav
+                    aria-label="صفحه‌بندی محصولات"
+                    className="mt-10 flex flex-wrap items-center justify-center gap-2"
+                  >
+                    {filters.page > 1 && (
+                      <Link
+                        href={buildCategoryPageUrl(
+                          pathname,
+                          searchParams.toString(),
+                          filters.page - 1,
+                        )}
+                        scroll={false}
+                        className="rounded-lg border border-[#eae9e3] bg-white px-4 py-2 text-sm text-[#123f35] transition hover:bg-[#edf4e9]"
+                      >
+                        قبلی
+                      </Link>
+                    )}
+
+                    <span className="px-3 text-sm text-[#858d87]">
+                      صفحه {filters.page.toLocaleString("fa-IR")} از{" "}
+                      {totalPages.toLocaleString("fa-IR")}
+                    </span>
+
+                    {filters.page < totalPages && (
+                      <Link
+                        href={buildCategoryPageUrl(
+                          pathname,
+                          searchParams.toString(),
+                          filters.page + 1,
+                        )}
+                        scroll={false}
+                        className="rounded-lg border border-[#eae9e3] bg-white px-4 py-2 text-sm text-[#123f35] transition hover:bg-[#edf4e9]"
+                      >
+                        بعدی
+                      </Link>
+                    )}
+                  </nav>
                 )}
               </>
             ) : (
@@ -203,14 +207,14 @@ export default function CategoryPageContent({
                 <p className="font-semibold text-[#303b32]">
                   محصولی با این فیلترها پیدا نشد
                 </p>
-
                 <p className="mt-2 text-sm text-[#777970]">
                   فیلترها را تغییر بده یا دوباره همه محصولات را نمایش بده.
                 </p>
-
                 <button
                   type="button"
-                  onClick={() => setFilters(initialFilters)}
+                  onClick={() => {
+                    router.replace(pathname, { scroll: false });
+                  }}
                   className="mt-4 rounded-xl bg-[#123f35] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1b5548]"
                 >
                   پاک کردن فیلترها
@@ -221,7 +225,6 @@ export default function CategoryPageContent({
         </div>
       </div>
 
-      {/* Mobile filter drawer */}
       <div
         className={`fixed inset-0 z-[100] transition-[visibility] duration-300 lg:hidden ${
           isFilterOpen ? "visible" : "invisible delay-300"
@@ -263,8 +266,8 @@ export default function CategoryPageContent({
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             <CategoryFilters
-              filters={filters}
-              onChange={setFilters}
+              filters={filterState}
+              onChange={handleFiltersChange}
               onClose={() => setIsFilterOpen(false)}
             />
           </div>
@@ -272,4 +275,23 @@ export default function CategoryPageContent({
       </div>
     </main>
   );
+}
+
+/**
+ * Builds a category pagination URL while preserving active filters.
+ *
+ * @param pathname - Current category route.
+ * @param currentQuery - Existing URL query string.
+ * @param page - Requested page number.
+ * @returns Updated category URL.
+ */
+function buildCategoryPageUrl(
+  pathname: string,
+  currentQuery: string,
+  page: number,
+): string {
+  const params = new URLSearchParams(currentQuery);
+  params.set("page", String(page));
+
+  return `${pathname}?${params.toString()}`;
 }

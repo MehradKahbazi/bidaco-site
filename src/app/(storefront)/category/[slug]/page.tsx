@@ -35,13 +35,16 @@ export async function generateMetadata({
 /**
  * Renders the category detail route with a loading boundary.
  *
- * @param props - Dynamic category route properties.
+ * @param props - Next.js category route properties.
  * @returns Category detail page.
  */
 export default function CategoryPage(props: CategoryPageProps) {
   return (
     <Suspense fallback={<CategoryPageFallback />}>
-      <CategoryPageData params={props.params} />
+      <CategoryPageData
+        params={props.params}
+        searchParams={props.searchParams}
+      />
     </Suspense>
   );
 }

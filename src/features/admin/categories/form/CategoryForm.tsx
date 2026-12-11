@@ -1,6 +1,6 @@
 "use client";
 
-import { LoaderCircle, X } from "lucide-react";
+import { LoaderCircle, RefreshCw, X } from "lucide-react";
 
 import CategoryFormHeader from "./components/CategoryFormHeader";
 import CategoryGeneralInfo from "./components/CategoryGeneralInfo";
@@ -28,8 +28,10 @@ export default function CategoryForm({
     values,
     activeParents,
     loading,
-    saving,
     loadingParents,
+    loadFailed,
+    retryLoad,
+    saving,
     error,
     success,
     isEditing,
@@ -48,6 +50,25 @@ export default function CategoryForm({
       <div className="flex min-h-64 items-center justify-center gap-3 text-sm text-gray-500">
         <LoaderCircle className="animate-spin" size={20} />
         در حال دریافت اطلاعات دسته‌بندی...
+      </div>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <div className="flex min-h-64 flex-col items-center justify-center gap-4 rounded-2xl border border-[#eae9e3] bg-white p-6 text-center">
+        <p className="text-sm leading-7 text-red-600">
+          {error || "دریافت اطلاعات دسته‌بندی با خطا مواجه شد."}
+        </p>
+
+        <button
+          type="button"
+          onClick={retryLoad}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#0d332b]"
+        >
+          <RefreshCw size={16} />
+          تلاش مجدد
+        </button>
       </div>
     );
   }

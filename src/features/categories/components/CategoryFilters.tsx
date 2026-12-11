@@ -1,44 +1,28 @@
 "use client";
 
-import { useState } from "react";
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
 
-/**
- * Filters currently supported by the category listing interface.
- */
+/** Filters supported by the category listing interface. */
 export type CategoryFilterState = {
-  /** Restrict visible products to items with available inventory. */
+  /** Restrict results to products with available inventory. */
   inStockOnly: boolean;
-
-  /** Minimum product price in the current currency unit. */
-  minPrice: number;
-
-  /** Maximum product price in the current currency unit. */
-  maxPrice: number;
+  /** Minimum product price. */
+  minPrice?: number;
+  /** Maximum product price. */
+  maxPrice?: number;
 };
 
 type CategoryFiltersProps = {
   /** Current filter values. */
   filters: CategoryFilterState;
-
   /** Callback invoked whenever a filter changes. */
   onChange: (filters: CategoryFilterState) => void;
-
   /** Optional callback used to close the mobile filter drawer. */
   onClose?: () => void;
 };
 
 /**
- * Default values used when the category filters are reset.
- */
-const initialFilters: CategoryFilterState = {
-  inStockOnly: false,
-  minPrice: 0,
-  maxPrice: 2000000,
-};
-
-/**
- * Renders the category price and availability filters.
+ * Renders price and inventory filters for category products.
  *
  * @param props - Filter component properties.
  * @returns Category filter controls.
@@ -48,18 +32,12 @@ export default function CategoryFilters({
   onChange,
   onClose,
 }: CategoryFiltersProps) {
-  const [minInput, setMinInput] = useState(String(filters.minPrice));
-
-  const [maxInput, setMaxInput] = useState(String(filters.maxPrice));
-
-  /**
-   * Restores the default filter values.
-   */
   const resetFilters = () => {
-    setMinInput(String(initialFilters.minPrice));
-    setMaxInput(String(initialFilters.maxPrice));
-
-    onChange(initialFilters);
+    onChange({
+      inStockOnly: false,
+      minPrice: undefined,
+      maxPrice: undefined,
+    });
   };
 
   return (
@@ -67,7 +45,6 @@ export default function CategoryFilters({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <SlidersHorizontal size={18} className="text-[#123f35]" />
-
           <h2 className="font-bold text-[#183c32]">فیلتر محصولات</h2>
         </div>
 
@@ -90,17 +67,16 @@ export default function CategoryFilters({
             <input
               type="number"
               min={0}
-              value={minInput}
+              value={filters.minPrice ?? ""}
               onChange={(event) => {
                 const value = event.target.value;
 
-                setMinInput(value);
-
                 onChange({
                   ...filters,
-                  minPrice: Math.max(0, Number(value) || 0),
+                  minPrice: value === "" ? undefined : Number(value),
                 });
               }}
+              placeholder="حداقل"
               className="mt-1 w-full rounded-lg border border-[#eae9e3] px-2 py-2 text-sm text-[#303b32] outline-none focus:border-[#123f35]"
             />
           </label>
@@ -110,17 +86,16 @@ export default function CategoryFilters({
             <input
               type="number"
               min={0}
-              value={maxInput}
+              value={filters.maxPrice ?? ""}
               onChange={(event) => {
                 const value = event.target.value;
 
-                setMaxInput(value);
-
                 onChange({
                   ...filters,
-                  maxPrice: Math.max(0, Number(value) || 0),
+                  maxPrice: value === "" ? undefined : Number(value),
                 });
               }}
+              placeholder="حداکثر"
               className="mt-1 w-full rounded-lg border border-[#eae9e3] px-2 py-2 text-sm text-[#303b32] outline-none focus:border-[#123f35]"
             />
           </label>

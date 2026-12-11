@@ -1,51 +1,65 @@
 import type { StorefrontProduct } from "@/features/products/types/product.types";
+import type { ProductSortOrder } from "@/features/products/api/products.api";
 
-/**
- * Product data prepared by the server for category-page rendering.
- */
+/** Product data prepared for category listing. */
 export type CategoryPageProduct = StorefrontProduct & {
   /** Fully resolved public URL of the primary product image. */
   imageUrl: string | null;
 };
 
-/**
- * Category information required by the category page.
- */
+/** Category information required by the category page. */
 export type CategoryPageCategory = {
   /** Category slug. */
   slug: string;
-
   /** Category display title. */
   title: string;
-
   /** Category description. */
   description: string;
-
-  /** Absolute public URL of the category image. */
+  /** Category cover image. */
   image: string;
 };
 
-/**
- * Properties required by the interactive category page.
- */
+/** Filters applied to a category product listing. */
+export type CategoryPageFilters = {
+  /** Minimum product price. */
+  minPrice?: number;
+  /** Maximum product price. */
+  maxPrice?: number;
+  /** Whether only available products should be returned. */
+  inStock: boolean;
+  /** Active sorting option. */
+  sort: ProductSortOrder;
+  /** Current page number. */
+  page: number;
+};
+
+/** Properties required by the category page presentation. */
 export type CategoryPageContentProps = {
   /** Current category information. */
   category: CategoryPageCategory;
-
-  /** Products returned by the public category products API. */
+  /** Products returned by the backend. */
   products: CategoryPageProduct[];
-
-  /** Total matching products reported by the backend. */
+  /** Total number of matching products. */
   totalProducts: number;
-
-  /** Indicates whether loading products from the backend failed. */
+  /** Total number of available pages. */
+  totalPages: number;
+  /** Current listing filters. */
+  filters: CategoryPageFilters;
+  /** Indicates whether product loading failed. */
   productsError?: boolean;
 };
 
-/**
- * Props received by the dynamic category route.
- */
+/** Query parameters accepted by the category route. */
+export type CategorySearchParams = {
+  page?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  inStock?: string;
+  sort?: string;
+};
+
+/** Props received by the dynamic category route. */
 export type CategoryPageProps = {
-  /** Dynamic category route parameters. */
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<CategorySearchParams>;
 };

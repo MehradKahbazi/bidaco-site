@@ -12,33 +12,42 @@ import type {
   StorefrontProduct,
 } from "../types/product.types";
 
-/**
- * Query options supported by the current public products API.
- *
- * The backend currently supports pagination and the in-stock filter only.
- */
+/** Supported sorting options for public product listings. */
+export type ProductSortOrder =
+  | "newest"
+  | "popular"
+  | "rating"
+  | "price-asc"
+  | "price-desc";
+
+/** Query parameters supported by public product listing endpoints. */
 export interface ProductListQuery {
   /** One-based page number. */
   page?: number;
-
-  /** Number of products per page (maximum 100). */
+  /** Number of products per page. */
   limit?: number;
-
   /** Restrict results to products with available inventory. */
   inStock?: boolean;
+  /** Search phrase. */
+  q?: string;
+  /** Minimum product price. */
+  minPrice?: number;
+  /** Maximum product price. */
+  maxPrice?: number;
+  /** Product sorting order. */
+  sort?: ProductSortOrder;
 }
 
 /** Backend origin used by server-side storefront requests. */
 const API_BASE_URL = process.env.API_BASE_URL;
 
 /**
- * Sends a public GET request to the NestJS products API and validates its
- * standard response envelope.
+ * Sends a public GET request to the NestJS products API.
  *
  * @typeParam T - Expected response payload type.
- * @param path - API path relative to the configured backend base URL.
- * @returns Parsed response data together with its pagination metadata.
- * @throws ProductApiError when the network request or API response fails.
+ * @param path - API path relative to the configured backend URL.
+ * @returns Parsed response data and pagination metadata.
+ * @throws ProductApiError when the request or response is invalid.
  */
 async function requestProductApi<T>(
   path: string,
@@ -54,9 +63,7 @@ async function requestProductApi<T>(
       `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`,
       {
         method: "GET",
-        headers: {
-          Accept: "application/json",
-        },
+        headers: { Accept: "application/json" },
         cache: "no-store",
       },
     );
@@ -88,13 +95,10 @@ async function requestProductApi<T>(
 }
 
 /**
- * Serializes supported product listing options into a URL query string.
+ * Serializes product listing options into a URL query string.
  *
- * Undefined options are omitted so backend defaults remain authoritative.
- *
- * @param query - Optional pagination and stock filters.
- * @returns Encoded query string, including the leading question mark when
- *          at least one option is provided.
+ * @param query - Pagination, search, filtering and sorting options.
+ * @returns Encoded query string.
  */
 function buildProductQuery(query: ProductListQuery = {}): string {
   const params = new URLSearchParams();
@@ -111,19 +115,56 @@ function buildProductQuery(query: ProductListQuery = {}): string {
     params.set("inStock", String(query.inStock));
   }
 
+  if (query.q?.trim()) {
+    params.set("q", query.q.trim());
+  }
+
+  if (query.minPrice !== undefined) {
+    params.set("minPrice", String(query.minPrice));
+  }
+
+  if (query.maxPrice !== undefined) {
+    params.set("maxPrice", String(query.maxPrice));
+  }
+
+  if (query.sort !== undefined) {
+    params.set("sort", query.sort);
+  }
+
   const serialized = params.toString();
 
   return serialized ? `?${serialized}` : "";
 }
 
 /**
- * Retrieves featured active products for the storefront home page.
+ * Converts a public listing response into the storefront result shape.
  *
- * This function uses the backend's dedicated `/products/featured` endpoint;
- * it does not infer featured status from client-side mock data.
+ * @param response - Parsed API response.
+ * @returns Products and pagination metadata.
+ * @throws ProductApiError when pagination metadata is missing.
+ */
+function toProductListResult(response: {
+  data: StorefrontProduct[];
+  meta: ProductPaginationMeta | null;
+}): ProductListResult {
+  if (!response.meta) {
+    throw new ProductApiError(
+      "اطلاعات صفحه‌بندی محصولات در پاسخ سرور موجود نیست",
+      502,
+    );
+  }
+
+  return {
+    items: response.data,
+    meta: response.meta,
+  };
+}
+
+/**
+ * Retrieves featured active products.
  *
- * @param query - Optional pagination and stock filters.
- * @returns Featured products and their pagination metadata.
+ * @param query - Optional listing parameters.
+ * @returns Featured products and pagination metadata.
  */
 export async function getFeaturedProducts(
   query: ProductListQuery = {},
@@ -132,24 +173,14 @@ export async function getFeaturedProducts(
     `/products/featured${buildProductQuery(query)}`,
   );
 
-  if (!response.meta) {
-    throw new ProductApiError(
-      "اطلاعات صفحه‌بندی محصولات در پاسخ سرور موجود نیست",
-      502,
-    );
-  }
-
-  return {
-    items: response.data,
-    meta: response.meta,
-  };
+  return toProductListResult(response);
 }
 
 /**
- * Retrieves active products from the public product catalog.
+ * Retrieves active products from the public catalog.
  *
- * @param query - Optional pagination and stock filters.
- * @returns Products and their pagination metadata.
+ * @param query - Optional listing parameters.
+ * @returns Products and pagination metadata.
  */
 export async function getProducts(
   query: ProductListQuery = {},
@@ -158,25 +189,15 @@ export async function getProducts(
     `/products${buildProductQuery(query)}`,
   );
 
-  if (!response.meta) {
-    throw new ProductApiError(
-      "اطلاعات صفحه‌بندی محصولات در پاسخ سرور موجود نیست",
-      502,
-    );
-  }
-
-  return {
-    items: response.data,
-    meta: response.meta,
-  };
+  return toProductListResult(response);
 }
 
 /**
- * Retrieves active products assigned to an active category.
+ * Retrieves active products assigned to a category.
  *
- * @param slug - Category slug used by the backend relation query.
- * @param query - Optional pagination and stock filters.
- * @returns Products and their pagination metadata.
+ * @param slug - Category slug.
+ * @param query - Optional pagination, filtering and sorting parameters.
+ * @returns Matching products and pagination metadata.
  */
 export async function getProductsByCategory(
   slug: string,
@@ -186,25 +207,15 @@ export async function getProductsByCategory(
     `/products/category/${encodeURIComponent(slug)}${buildProductQuery(query)}`,
   );
 
-  if (!response.meta) {
-    throw new ProductApiError(
-      "اطلاعات صفحه‌بندی محصولات در پاسخ سرور موجود نیست",
-      502,
-    );
-  }
-
-  return {
-    items: response.data,
-    meta: response.meta,
-  };
+  return toProductListResult(response);
 }
 
 /**
  * Retrieves one active product by its URL slug.
  *
- * @typeParam T - Expected complete public product response type.
+ * @typeParam T - Expected product response type.
  * @param slug - Product slug.
- * @returns The complete public product payload.
+ * @returns The product payload.
  */
 export async function getProductBySlug<T>(slug: string): Promise<T> {
   const response = await requestProductApi<T>(
