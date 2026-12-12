@@ -1,5 +1,12 @@
+"use client";
+
+import { useState } from "react";
+
 import type { CartItem } from "@/features/cart/api/cart.api";
-import type { CheckoutShippingMethod } from "@/features/checkout/api/checkout.api";
+import type {
+  CheckoutCouponPreview,
+  CheckoutShippingMethod,
+} from "@/features/checkout/api/checkout.api";
 import type { CheckoutPurchaseMode } from "@/features/checkout/types/checkout-session.types";
 
 /**
@@ -14,6 +21,24 @@ type CheckoutOrderSummaryProps = {
 
   /** Selected checkout purchase mode. */
   purchaseMode: CheckoutPurchaseMode;
+
+  /** Currently applied coupon code. */
+  couponCode: string | null;
+
+  /** Backend-calculated coupon preview. */
+  couponPreview: CheckoutCouponPreview | null;
+
+  /** Whether coupon validation is currently in progress. */
+  isValidatingCoupon: boolean;
+
+  /** Whether coupon interactions are disabled. */
+  isCouponDisabled: boolean;
+
+  /** Validates and applies a coupon code. */
+  onApplyCoupon: (code: string) => Promise<void>;
+
+  /** Removes the currently applied coupon. */
+  onRemoveCoupon: () => void;
 };
 
 /**
@@ -28,6 +53,22 @@ function formatPrice(amount: number | null): string {
   }
 
   return `${new Intl.NumberFormat("fa-IR").format(amount)} تومان`;
+}
+
+/**
+ * Parses a monetary value returned by the backend.
+ *
+ * @param value - Monetary amount represented as a string.
+ * @returns Parsed amount, or null when invalid.
+ */
+function parsePrice(value: string | null | undefined): number | null {
+  if (typeof value !== "string" || !value.trim()) {
+    return null;
+  }
+
+  const amount = Number(value);
+
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
 }
 
 /**
@@ -67,23 +108,11 @@ function getShippingAmount(
     return null;
   }
 
-  const rawPrice = shippingMethod.price;
-
-  if (typeof rawPrice !== "string" || !rawPrice.trim()) {
-    return null;
-  }
-
-  const amount = Number(rawPrice);
-
-  if (!Number.isFinite(amount) || amount < 0) {
-    return null;
-  }
-
-  return amount;
+  return parsePrice(shippingMethod.price);
 }
 
 /**
- * Displays cart items and separates online and bulk purchase groups.
+ * Displays cart items, purchase groups, and coupon information.
  *
  * @param props - Checkout order summary properties.
  * @returns Checkout order summary.
@@ -94,17 +123,22 @@ function getShippingAmount(
  *
  * In ALL_BULK mode, all cart lines are displayed as bulk request items.
  *
- * Shipping is charged only for the online order. The selected shipping
- * method is displayed in both modes because delivery selection is mandatory.
- *
- * Cart line totals are taken from the cart API response rather than
- * recalculated using the current variant price.
+ * Coupon discounts are calculated by the backend and apply only to
+ * online-eligible items. Shipping is added after the coupon discount.
  */
 export default function CheckoutOrderSummary({
   items,
   shippingMethod,
   purchaseMode,
+  couponCode,
+  couponPreview,
+  isValidatingCoupon,
+  isCouponDisabled,
+  onApplyCoupon,
+  onRemoveCoupon,
 }: CheckoutOrderSummaryProps) {
+  const [couponInput, setCouponInput] = useState(couponCode ?? "");
+
   /**
    * Determines which cart lines belong to the online order.
    */
@@ -131,15 +165,32 @@ export default function CheckoutOrderSummary({
   const shippingAmount =
     onlineItems.length > 0 ? getShippingAmount(shippingMethod) : 0;
 
+  const discountAmount = couponPreview
+    ? parsePrice(couponPreview.discountAmount)
+    : 0;
+
+  const subtotalAfterDiscount = couponPreview
+    ? parsePrice(couponPreview.subtotalAfterDiscount)
+    : onlineSubtotal;
+
   const onlineTotal =
-    onlineSubtotal !== null && shippingAmount !== null
-      ? onlineSubtotal + shippingAmount
+    subtotalAfterDiscount !== null && shippingAmount !== null
+      ? subtotalAfterDiscount + shippingAmount
       : null;
 
   const cartValue =
     onlineSubtotal !== null && bulkSubtotal !== null
       ? onlineSubtotal + bulkSubtotal
       : null;
+
+  /**
+   * Submits the entered coupon code for backend validation.
+   *
+   * @returns Promise resolved after coupon validation.
+   */
+  async function handleApplyCoupon(): Promise<void> {
+    await onApplyCoupon(couponInput);
+  }
 
   return (
     <aside className="overflow-hidden rounded-2xl border border-[#eae9e3] bg-white">
@@ -190,6 +241,80 @@ export default function CheckoutOrderSummary({
         })}
       </div>
 
+      {onlineItems.length > 0 && (
+        <div className="border-t border-[#eae9e3] p-4">
+          <h3 className="mb-3 text-sm font-bold text-[#123f35]">کد تخفیف</h3>
+
+          {couponCode && couponPreview ? (
+            <div className="rounded-xl border border-[#cbdccb] bg-[#f3f8f1] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-[#526b56]">کد تخفیف اعمال‌شده</p>
+
+                  <p className="mt-1 truncate text-sm font-bold tracking-wide text-[#123f35]">
+                    {couponCode}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={isCouponDisabled || isValidatingCoupon}
+                  onClick={onRemoveCoupon}
+                  className="shrink-0 text-xs font-semibold text-red-700 transition-colors hover:text-red-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  حذف کد
+                </button>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between border-t border-[#dce8d9] pt-3 text-xs">
+                <span className="text-[#526b56]">مبلغ تخفیف</span>
+
+                <span className="font-bold text-[#287344]">
+                  {formatPrice(discountAmount)}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                value={couponInput}
+                disabled={isCouponDisabled || isValidatingCoupon}
+                onChange={(event) => setCouponInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void handleApplyCoupon();
+                  }
+                }}
+                placeholder="کد تخفیف را وارد کن"
+                maxLength={80}
+                dir="ltr"
+                className="min-h-11 min-w-0 flex-1 rounded-xl border border-[#eae9e3] bg-white px-3 text-sm text-[#303b32] outline-none transition-colors placeholder:text-right placeholder:text-[#a0a097] focus:border-[#123f35] disabled:cursor-not-allowed disabled:bg-[#f5f5f1]"
+              />
+
+              <button
+                type="button"
+                disabled={
+                  isCouponDisabled || isValidatingCoupon || !couponInput.trim()
+                }
+                onClick={() => void handleApplyCoupon()}
+                className="min-h-11 shrink-0 rounded-xl bg-[#123f35] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isValidatingCoupon ? "در حال بررسی..." : "اعمال کد"}
+              </button>
+            </div>
+          )}
+
+          {purchaseMode === "ALL_BULK" && (
+            <p className="mt-2 text-xs leading-5 text-[#8a5a18]">
+              کد تخفیف برای سفارش آنلاین است و در حالت خرید عمده کل سبد قابل
+              استفاده نیست.
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="space-y-3 border-t border-[#eae9e3] bg-[#fdfdfa] p-4 text-sm">
         <div className="flex items-center justify-between gap-3">
           <span className="text-[#777970]">جمع سفارش آنلاین</span>
@@ -206,6 +331,18 @@ export default function CheckoutOrderSummary({
             {formatPrice(bulkSubtotal)}
           </span>
         </div>
+
+        {couponPreview && onlineItems.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[#287344]">تخفیف کوپن</span>
+
+            <span className="font-semibold text-[#287344]">
+              {discountAmount === null
+                ? "نامشخص"
+                : `− ${formatPrice(discountAmount)}`}
+            </span>
+          </div>
+        )}
 
         <div className="flex items-center justify-between gap-3">
           <span className="text-[#777970]">روش ارسال</span>

@@ -12,6 +12,7 @@ import { splitCheckoutCartItems } from "@/features/checkout/utils/checkout.utils
 
 import type { CheckoutStep } from "@/features/checkout/types/checkout.types";
 import type { CheckoutSubmission } from "@/features/checkout/types/checkout-session.types";
+import { useCheckoutCoupon } from "./useCheckoutCoupon";
 
 /**
  * Re-exports the checkout submission type for existing consumers.
@@ -152,6 +153,17 @@ export function useCheckout() {
   const hasBulkItems = bulkItems.length > 0;
   const hasCartItems = effectiveItems.length > 0;
 
+  const checkoutCoupon = useCheckoutCoupon({
+    session,
+    sessionRef,
+    purchaseMode: session.purchaseMode,
+    hasOnlineItems,
+    isRestoring,
+    isCartLoading,
+    commitSession,
+    setError,
+  });
+
   /**
    * Manages checkout step transitions.
    *
@@ -266,6 +278,12 @@ export function useCheckout() {
 
     effectiveHasOnlineItems: hasOnlineItems,
     effectiveHasBulkItems: hasBulkItems,
+
+    couponCode: checkoutCoupon.couponCode,
+    couponPreview: checkoutCoupon.couponPreview,
+    isValidatingCoupon: checkoutCoupon.isValidatingCoupon,
+    applyCoupon: checkoutCoupon.applyCoupon,
+    removeCoupon: checkoutCoupon.removeCoupon,
 
     goToStep: checkoutNavigation.goToStep,
     selectPurchaseMode: checkoutSelection.selectPurchaseMode,

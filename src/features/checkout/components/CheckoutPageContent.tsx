@@ -382,6 +382,17 @@ export default function CheckoutPageContent() {
               items={checkout.effectiveItems}
               shippingMethod={checkout.selectedShippingMethod}
               purchaseMode={checkout.purchaseMode}
+              couponCode={checkout.couponCode}
+              couponPreview={checkout.couponPreview}
+              isValidatingCoupon={checkout.isValidatingCoupon}
+              isCouponDisabled={
+                checkout.isSubmitting ||
+                Boolean(checkout.submission) ||
+                !checkout.effectiveHasOnlineItems ||
+                checkout.purchaseMode === "ALL_BULK"
+              }
+              onApplyCoupon={checkout.applyCoupon}
+              onRemoveCoupon={checkout.removeCoupon}
             />
 
             <div className="flex items-start gap-3 rounded-2xl bg-[#edf4e9] p-4">

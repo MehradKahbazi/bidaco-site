@@ -49,8 +49,11 @@ export interface CheckoutSession {
   /** Selected shipping method identifier. */
   selectedShippingMethodId: number | null;
 
-  /** Optional customer note shared by checkout operations. */
+  /** Optional note submitted with checkout operations. */
   customerNote: string;
+
+  /** Coupon code selected for the online order. */
+  couponCode: string | null;
 
   /** Idempotency key reserved for online order creation. */
   orderIdempotencyKey: string | null;
@@ -77,6 +80,7 @@ export function createInitialCheckoutSession(): CheckoutSession {
     selectedAddressId: null,
     selectedShippingMethodId: null,
     customerNote: "",
+    couponCode: null,
     orderIdempotencyKey: null,
     bulkRequestIdempotencyKey: null,
     cartSnapshot: null,
@@ -87,8 +91,7 @@ export function createInitialCheckoutSession(): CheckoutSession {
 /**
  * Checks whether a value has the expected checkout session structure.
  *
- * The purchase mode is allowed to be missing here to support sessions
- * persisted by older versions of the storefront.
+ * Older sessions without couponCode remain compatible.
  *
  * @param value - Parsed session storage value.
  * @returns Whether the value has a compatible session structure.
@@ -112,9 +115,15 @@ function hasValidCheckoutSessionStructure(
     session.purchaseMode === "SPLIT" ||
     session.purchaseMode === "ALL_BULK";
 
+  const isValidCouponCode =
+    session.couponCode === undefined ||
+    session.couponCode === null ||
+    typeof session.couponCode === "string";
+
   return (
     isValidStep &&
     isValidPurchaseMode &&
+    isValidCouponCode &&
     (session.selectedAddressId === null ||
       typeof session.selectedAddressId === "number") &&
     (session.selectedShippingMethodId === null ||
@@ -151,9 +160,6 @@ export function isValidCheckoutSession(
 /**
  * Restores a checkout session and migrates older stored sessions.
  *
- * Sessions created before purchase mode was introduced are restored
- * using SPLIT as their default purchase mode.
- *
  * @param value - Parsed session storage value.
  * @returns A normalized checkout session, or null if the value is invalid.
  */
@@ -166,5 +172,6 @@ export function restoreCheckoutSession(value: unknown): CheckoutSession | null {
     ...createInitialCheckoutSession(),
     ...value,
     purchaseMode: value.purchaseMode ?? "SPLIT",
+    couponCode: value.couponCode ?? null,
   };
 }

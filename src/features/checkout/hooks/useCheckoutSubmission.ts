@@ -232,6 +232,7 @@ export function useCheckoutSubmission({
           cartFingerprint,
           addressId: currentSession.selectedAddressId,
           shippingMethodId: currentSession.selectedShippingMethodId,
+          couponCode: currentSession.couponCode ?? undefined,
           customerNote: currentSession.customerNote || undefined,
         });
 

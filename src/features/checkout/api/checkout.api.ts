@@ -16,6 +16,35 @@ export interface CheckoutShippingMethod {
 }
 
 /**
+ * Represents the coupon validation preview returned by the backend.
+ */
+export interface CheckoutCouponPreview {
+  /** Database identifier of the validated coupon. */
+  couponId: number;
+
+  /** Normalized coupon code. */
+  couponCode: string;
+
+  /** Coupon calculation strategy. */
+  type: "PERCENTAGE" | "FIXED";
+
+  /** Configured coupon value. */
+  value: string;
+
+  /** Complete online order subtotal. */
+  subtotal: string;
+
+  /** Subtotal of products eligible for this coupon. */
+  eligibleSubtotal: string;
+
+  /** Calculated discount amount. */
+  discountAmount: string;
+
+  /** Online subtotal after applying the coupon, excluding shipping. */
+  subtotalAfterDiscount: string;
+}
+
+/**
  * Payload used to create an online order from the customer's cart.
  */
 export interface CreateCheckoutOrderPayload {
@@ -30,6 +59,9 @@ export interface CreateCheckoutOrderPayload {
 
   /** Identifier of the selected shipping method. */
   shippingMethodId: number;
+
+  /** Optional validated coupon code. */
+  couponCode?: string;
 
   /** Optional note submitted with the order. */
   customerNote?: string;
@@ -147,16 +179,41 @@ export async function getCheckoutShippingMethods(): Promise<
 }
 
 /**
+ * Validates a coupon against the authenticated customer's online cart.
+ *
+ * @param code - Coupon code entered by the customer.
+ * @returns Backend-calculated coupon preview.
+ * @throws Error When the coupon is invalid or cannot be applied.
+ *
+ * @remarks
+ * The backend calculates the discount and does not reserve coupon usage
+ * during preview validation.
+ */
+export async function validateCheckoutCoupon(
+  code: string,
+): Promise<CheckoutCouponPreview> {
+  const response = await clientApi<ApiResponse<CheckoutCouponPreview>>(
+    "/discounts/validate",
+    {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    },
+  );
+
+  return response.data;
+}
+
+/**
  * Creates an online order from eligible items in the customer's cart.
  *
- * @param payload - Idempotency data, delivery address, shipping method,
+ * @param payload - Idempotency data, delivery information, coupon code,
  * and optional customer note.
  * @returns The created order.
  * @throws Error When the backend rejects the order creation request.
  *
  * @remarks
- * The backend recalculates the cart fingerprint and shipping price.
- * Client-provided prices are never trusted.
+ * The backend recalculates the cart fingerprint, coupon discount,
+ * and shipping price. Client-provided prices are never trusted.
  */
 export async function createCheckoutOrder(
   payload: CreateCheckoutOrderPayload,
