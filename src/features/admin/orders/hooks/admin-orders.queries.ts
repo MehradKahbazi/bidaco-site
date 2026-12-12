@@ -59,7 +59,7 @@ async function invalidateAdminOrderQueries(
 }
 
 /**
- * Updates an order's fulfillment status.
+ * Updates an order's fulfillment status and optional tracking number.
  *
  * @returns Mutation for advancing an order.
  */
@@ -70,10 +70,12 @@ export function useUpdateAdminOrderStatus() {
     mutationFn: ({
       orderId,
       status,
+      trackingNumber,
     }: {
       orderId: number;
       status: AdminOrderStatus;
-    }) => updateAdminOrderStatus(orderId, status),
+      trackingNumber?: string;
+    }) => updateAdminOrderStatus(orderId, status, trackingNumber),
     onSuccess: () => invalidateAdminOrderQueries(queryClient),
   });
 }

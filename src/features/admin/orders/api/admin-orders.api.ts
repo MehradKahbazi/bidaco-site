@@ -66,7 +66,7 @@ export async function getAdminOrders(
   if (normalizedSearch) {
     params.set("search", normalizedSearch);
   }
-  
+
   if (query.status) params.set("status", query.status);
   if (query.fromDate) params.set("fromDate", query.fromDate);
   if (query.toDate) params.set("toDate", query.toDate);
@@ -96,21 +96,27 @@ export async function getAdminOrder(orderId: number): Promise<AdminOrderApi> {
 }
 
 /**
- * Advances an order to its requested status.
+ * Advances an order to its requested status and optionally records
+ * the carrier tracking number.
  *
  * @param orderId - Order identifier.
  * @param status - Requested target status.
+ * @param trackingNumber - Optional shipment tracking number.
  * @returns Updated order.
  */
 export async function updateAdminOrderStatus(
   orderId: number,
   status: AdminOrderStatus,
+  trackingNumber?: string,
 ): Promise<AdminOrderApi> {
   const response = await clientApi<AdminOrderApiResponse<AdminOrderApi>>(
     `/admin/orders/${orderId}/status`,
     {
       method: "PATCH",
-      body: JSON.stringify({ status }),
+      body: JSON.stringify({
+        status,
+        ...(trackingNumber ? { trackingNumber } : {}),
+      }),
     },
   );
 

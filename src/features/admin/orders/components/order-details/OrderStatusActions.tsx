@@ -12,6 +12,8 @@ import {
  */
 type OrderStatusActionsProps = {
   currentStatus: AdminOrderStatus;
+  trackingNumber: string;
+  onTrackingNumberChange: (value: string) => void;
   isUpdating: boolean;
   isCanceling: boolean;
   disabled: boolean;
@@ -22,14 +24,17 @@ type OrderStatusActionsProps = {
 /**
  * Renders the available administrative actions for an order.
  *
- * Pending orders cannot be confirmed manually. Their status changes
- * automatically after successful payment processing.
+ * A tracking number can be entered before advancing a packed order
+ * to the shipped status. The tracking number is optional because
+ * some shipping methods do not provide carrier tracking.
  *
  * @param props - Current order status and mutation callbacks.
  * @returns Order status actions section.
  */
 export default function OrderStatusActions({
   currentStatus,
+  trackingNumber,
+  onTrackingNumberChange,
   isUpdating,
   isCanceling,
   disabled,
@@ -38,6 +43,7 @@ export default function OrderStatusActions({
 }: OrderStatusActionsProps) {
   const nextStatus = getNextAdminOrderStatus(currentStatus);
   const canCancel = currentStatus === "PENDING";
+  const isDispatching = nextStatus === "SHIPPED";
 
   return (
     <SectionCard title="به‌روزرسانی وضعیت" icon={Truck}>
@@ -51,6 +57,34 @@ export default function OrderStatusActions({
             {adminOrderStatusLabels[currentStatus]}
           </div>
         </div>
+
+        {isDispatching && (
+          <div>
+            <label
+              htmlFor="order-tracking-number"
+              className="mb-2 block text-xs font-medium text-gray-600"
+            >
+              کد رهگیری مرسوله
+              <span className="mr-1 text-gray-400">(اختیاری)</span>
+            </label>
+
+            <input
+              id="order-tracking-number"
+              type="text"
+              dir="ltr"
+              value={trackingNumber}
+              onChange={(event) => onTrackingNumberChange(event.target.value)}
+              maxLength={150}
+              placeholder="Tracking number"
+              disabled={disabled}
+              className="h-11 w-full rounded-xl border border-[#eae9e3] bg-white px-3 text-left text-sm outline-none transition placeholder:text-gray-300 focus:border-[#123f35] disabled:bg-gray-50"
+            />
+
+            <p className="mt-2 text-[11px] leading-5 text-gray-400">
+              در صورت ارائه کد رهگیری توسط شرکت حمل‌ونقل، آن را اینجا وارد کن.
+            </p>
+          </div>
+        )}
 
         {nextStatus ? (
           <button

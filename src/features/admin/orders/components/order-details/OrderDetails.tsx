@@ -34,6 +34,7 @@ type OrderDetailsProps = {
  */
 export default function OrderDetails({ orderId }: OrderDetailsProps) {
   const [notice, setNotice] = useState("");
+  const [trackingNumber, setTrackingNumber] = useState("");
 
   const {
     data: order,
@@ -64,6 +65,9 @@ export default function OrderDetails({ orderId }: OrderDetailsProps) {
   /**
    * Advances the order to its next permitted fulfillment status.
    *
+   * The tracking number is submitted only when the order is being
+   * dispatched. It is optional and trimmed before sending.
+   *
    * @returns Promise resolved after the API mutation.
    */
   const updateStatus = async (): Promise<void> => {
@@ -77,12 +81,18 @@ export default function OrderDetails({ orderId }: OrderDetailsProps) {
       return;
     }
 
+    const normalizedTrackingNumber = trackingNumber.trim();
+
     try {
       await updateStatusMutation.mutateAsync({
         orderId,
         status: nextStatus,
+        ...(nextStatus === "SHIPPED" && normalizedTrackingNumber
+          ? { trackingNumber: normalizedTrackingNumber }
+          : {}),
       });
 
+      setTrackingNumber("");
       setNotice("وضعیت سفارش با موفقیت به‌روزرسانی شد.");
     } catch {
       setNotice("به‌روزرسانی وضعیت سفارش انجام نشد. لطفاً دوباره تلاش کنید.");
@@ -190,6 +200,8 @@ export default function OrderDetails({ orderId }: OrderDetailsProps) {
         <div className="space-y-4">
           <OrderStatusActions
             currentStatus={order.status}
+            trackingNumber={trackingNumber}
+            onTrackingNumberChange={setTrackingNumber}
             isUpdating={updateStatusMutation.isPending}
             isCanceling={cancelOrderMutation.isPending}
             onAdvanceStatus={updateStatus}
