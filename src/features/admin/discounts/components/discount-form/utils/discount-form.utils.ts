@@ -26,6 +26,8 @@ export function createDiscountFormValues(
       startsAt: "",
       expiresAt: "",
       active: true,
+      productIds: [],
+      categoryIds: [],
     };
   }
 
@@ -41,6 +43,12 @@ export function createDiscountFormValues(
     startsAt: coupon.startsAt?.slice(0, 10) ?? "",
     expiresAt: coupon.expiresAt?.slice(0, 10) ?? "",
     active: coupon.active,
+    productIds: (coupon.couponProducts ?? []).map(
+      (assignment) => assignment.productId,
+    ),
+    categoryIds: (coupon.couponCategories ?? []).map(
+      (assignment) => assignment.categoryId,
+    ),
   };
 }
 
@@ -89,6 +97,8 @@ export function toDiscountFormPayload(
     startsAt: toStartOfDay(values.startsAt),
     expiresAt: toEndOfDay(values.expiresAt),
     active: values.active,
+    productIds: values.productIds,
+    categoryIds: values.categoryIds,
   };
 }
 

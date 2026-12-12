@@ -17,6 +17,8 @@ export type DiscountFormValues = {
   startsAt: string;
   expiresAt: string;
   active: boolean;
+  productIds: number[];
+  categoryIds: number[];
 };
 
 export type DiscountFormPayload = CreateAdminCouponPayload;

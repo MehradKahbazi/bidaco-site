@@ -7,6 +7,7 @@ import DiscountDetailsSection from "./discount-form/components/DiscountDetailsSe
 import DiscountLimitsSection from "./discount-form/components/DiscountLimitsSection";
 import DiscountValiditySection from "./discount-form/components/DiscountValiditySection";
 import DiscountStatusSection from "./discount-form/components/DiscountStatusSection";
+import DiscountAssignmentsSection from "./discount-form/components/DiscountAssignmentsSection";
 import DiscountFormActions from "./discount-form/components/DiscountFormActions";
 import DiscountFormFeedback from "./discount-form/components/DiscountFormFeedback";
 
@@ -108,6 +109,12 @@ function DiscountFormEditor({ mode, initialCoupon }: DiscountFormEditorProps) {
         <DiscountLimitsSection values={values} onChange={updateField} />
 
         <DiscountValiditySection values={values} onChange={updateField} />
+
+        <DiscountAssignmentsSection
+          values={values}
+          initialCoupon={initialCoupon}
+          onChange={updateField}
+        />
 
         <DiscountStatusSection
           active={values.active}
