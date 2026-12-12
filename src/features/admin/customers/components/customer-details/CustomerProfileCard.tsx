@@ -1,12 +1,17 @@
 import { CalendarDays, Mail, Phone, ShoppingBag, Wallet } from "lucide-react";
 
-import type { AdminCustomerApi } from "../../types/admin-customer-api.types";
+import type {
+  AdminCustomerApi,
+  AdminCustomerStatus,
+} from "../../types/admin-customer-api.types";
 import type { AdminCustomerPurchaseStats } from "../../types/admin-customer-detail-api.types";
+
+import CustomerStatusAction from "./CustomerStatusAction";
 
 /**
  * Formats a date using the Persian calendar.
  *
- * @param value - ISO date value.
+ * @param value ISO date value.
  * @returns Formatted Persian date.
  */
 function formatDate(value: string): string {
@@ -16,7 +21,7 @@ function formatDate(value: string): string {
 /**
  * Formats a monetary amount in Iranian toman.
  *
- * @param value - Monetary amount.
+ * @param value Monetary amount.
  * @returns Formatted amount.
  */
 function formatPrice(value: string): string {
@@ -24,17 +29,22 @@ function formatPrice(value: string): string {
 }
 
 /**
- * Displays customer identity, contact details, and purchase statistics.
+ * Displays customer identity, contact details, purchase statistics,
+ * and account status controls.
  *
- * @param props - Customer and purchase information.
+ * @param props Customer and purchase information with status callbacks.
  * @returns Customer profile card.
  */
 export default function CustomerProfileCard({
   customer,
   stats,
+  isUpdatingStatus,
+  onStatusChange,
 }: {
   customer: AdminCustomerApi;
   stats: AdminCustomerPurchaseStats;
+  isUpdatingStatus: boolean;
+  onStatusChange: (status: AdminCustomerStatus) => void;
 }) {
   const fullName =
     [customer.firstName, customer.lastName].filter(Boolean).join(" ").trim() ||
@@ -100,6 +110,12 @@ export default function CustomerProfileCard({
           value={customer.email || "ثبت نشده"}
         />
       </div>
+
+      <CustomerStatusAction
+        status={customer.status}
+        isPending={isUpdatingStatus}
+        onConfirm={onStatusChange}
+      />
     </section>
   );
 }
@@ -107,7 +123,7 @@ export default function CustomerProfileCard({
 /**
  * Displays a customer purchase statistic.
  *
- * @param props - Statistic label, value, and icon.
+ * @param props Statistic label, value, and icon.
  * @returns Statistic card.
  */
 function SummaryValue({
@@ -136,7 +152,7 @@ function SummaryValue({
 /**
  * Displays one customer contact detail.
  *
- * @param props - Contact label, value, and icon.
+ * @param props Contact label, value, and icon.
  * @returns Contact information row.
  */
 function ContactItem({

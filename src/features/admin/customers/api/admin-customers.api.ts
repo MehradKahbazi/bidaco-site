@@ -4,6 +4,7 @@ import type {
   AdminCustomerApiResponse,
   AdminCustomersPage,
   AdminCustomersQuery,
+  AdminCustomerStatus,
 } from "../types/admin-customer-api.types";
 
 import type { AdminCustomerDetailApi } from "../types/admin-customer-detail-api.types";
@@ -29,7 +30,7 @@ export const adminCustomerKeys = {
 /**
  * Retrieves a paginated administrative customer listing.
  *
- * @param query - Pagination, search, and status filtering parameters.
+ * @param query Pagination, search, and status filtering parameters.
  * @returns Customers and pagination metadata.
  */
 export async function getAdminCustomers(
@@ -60,7 +61,7 @@ export async function getAdminCustomers(
 /**
  * Retrieves one customer with addresses and order history.
  *
- * @param customerId - Customer identifier.
+ * @param customerId Customer identifier.
  * @returns Customer details and purchase statistics.
  */
 export async function getAdminCustomer(
@@ -69,6 +70,27 @@ export async function getAdminCustomer(
   const response = await clientApi<
     AdminCustomerApiResponse<AdminCustomerDetailApi>
   >(`/admin/customers/${customerId}`);
+
+  return response.data;
+}
+
+/**
+ * Updates a customer's account status.
+ *
+ * @param customerId Customer identifier.
+ * @param status New account status.
+ * @returns Updated customer information.
+ */
+export async function updateAdminCustomerStatus(
+  customerId: number,
+  status: AdminCustomerStatus,
+) {
+  const response = await clientApi<
+    AdminCustomerApiResponse<AdminCustomerDetailApi["customer"]>
+  >(`/admin/customers/${customerId}/status`, {
+    method: "PATCH",
+    body: JSON.stringify({ status }),
+  });
 
   return response.data;
 }

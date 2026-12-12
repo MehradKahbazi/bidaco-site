@@ -6,6 +6,7 @@ import CustomerOrdersSection from "./customer-details/CustomerOrdersSection";
 import CustomerProfileCard from "./customer-details/CustomerProfileCard";
 
 import { useAdminCustomer } from "../hooks/admin-customers.queries";
+import { useUpdateAdminCustomerStatus } from "../hooks/admin-customers.mutations";
 
 /**
  * Renders the administrative details page for one customer.
@@ -13,7 +14,9 @@ import { useAdminCustomer } from "../hooks/admin-customers.queries";
  * Customer information, saved addresses, and order history
  * are retrieved from the administrative customer API.
  *
- * @param props - Customer identifier.
+ * Account status changes are handled through a dedicated mutation.
+ *
+ * @param props Customer identifier.
  * @returns Customer details page.
  */
 export default function CustomerDetails({
@@ -23,6 +26,8 @@ export default function CustomerDetails({
 }) {
   const { data, isLoading, isError, error, refetch, isFetching } =
     useAdminCustomer(customerId);
+
+  const statusMutation = useUpdateAdminCustomerStatus();
 
   if (isLoading) {
     return (
@@ -67,7 +72,25 @@ export default function CustomerDetails({
     <div className="space-y-6" dir="rtl">
       <CustomerDetailsHeader customerId={customerId} />
 
-      <CustomerProfileCard customer={data.customer} stats={data.stats} />
+      {statusMutation.isError && (
+        <div className="rounded-xl border border-red-100 bg-red-50 p-4 text-sm text-red-700">
+          {statusMutation.error instanceof Error
+            ? statusMutation.error.message
+            : "تغییر وضعیت حساب مشتری با خطا مواجه شد."}
+        </div>
+      )}
+
+      <CustomerProfileCard
+        customer={data.customer}
+        stats={data.stats}
+        isUpdatingStatus={statusMutation.isPending}
+        onStatusChange={(status) =>
+          statusMutation.mutate({
+            customerId,
+            status,
+          })
+        }
+      />
 
       <CustomerOrdersSection orders={data.orders} />
 
