@@ -13,13 +13,10 @@ const filters: Array<{ value: CouponStatusFilter; label: string }> = [
   { value: "all", label: "همه" },
   { value: "active", label: "فعال" },
   { value: "inactive", label: "غیرفعال" },
-  { value: "upcoming", label: "شروع نشده" },
-  { value: "expired", label: "منقضی" },
-  { value: "exhausted", label: "سقف استفاده تکمیل" },
 ];
 
 /**
- * Renders coupon search and status filters.
+ * Renders coupon search and API-supported active-state filters.
  *
  * @param props - Search and filter values and callbacks.
  * @returns Coupon filters section.

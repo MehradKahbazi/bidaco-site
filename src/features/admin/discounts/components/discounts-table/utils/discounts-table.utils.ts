@@ -7,7 +7,7 @@ export type CouponDisplayStatus =
   | "upcoming"
   | "exhausted";
 
-export type CouponStatusFilter = "all" | CouponDisplayStatus;
+export type CouponStatusFilter = "all" | "active" | "inactive";
 
 /**
  * Formats a numeric amount as a Persian toman price.
@@ -84,15 +84,17 @@ export function formatCouponDiscount(coupon: AdminCoupon): string {
 }
 
 /**
- * Checks whether a coupon matches the selected display status.
+ * Checks whether a coupon matches the selected API-supported active filter.
  *
  * @param coupon - Coupon record.
- * @param status - Selected status filter.
+ * @param status - Selected active-state filter.
  * @returns Whether the coupon matches the filter.
  */
 export function matchesCouponStatus(
   coupon: AdminCoupon,
   status: CouponStatusFilter,
 ): boolean {
-  return status === "all" || getCouponDisplayStatus(coupon) === status;
+  if (status === "all") return true;
+
+  return coupon.active === (status === "active");
 }
