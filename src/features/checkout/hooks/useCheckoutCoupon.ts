@@ -1,10 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type MutableRefObject,
+} from "react";
 
-import { validateCheckoutCoupon } from "@/features/checkout/api/checkout.api";
-
-import type { CheckoutCouponPreview } from "@/features/checkout/api/checkout.api";
+import {
+  validateCheckoutCoupon,
+  type CheckoutCouponPreview,
+} from "@/features/checkout/api/checkout.api";
 
 import type {
   CheckoutPurchaseMode,
@@ -18,8 +25,8 @@ interface UseCheckoutCouponProps {
   /** Current checkout session. */
   session: CheckoutSession;
 
-  /** Mutable reference to the latest checkout session. */
-  sessionRef: React.MutableRefObject<CheckoutSession>;
+  /** Reference to the latest checkout session. */
+  sessionRef: MutableRefObject<CheckoutSession>;
 
   /** Selected checkout purchase mode. */
   purchaseMode: CheckoutPurchaseMode;
@@ -27,13 +34,16 @@ interface UseCheckoutCouponProps {
   /** Whether the checkout contains online-eligible items. */
   hasOnlineItems: boolean;
 
+  /** Stable signature of the current online cart contents. */
+  cartSignature: string;
+
   /** Whether checkout session restoration is in progress. */
   isRestoring: boolean;
 
   /** Whether cart data is still loading. */
   isCartLoading: boolean;
 
-  /** Persists a new checkout session. */
+  /** Persists an updated checkout session. */
   commitSession: (session: CheckoutSession) => void;
 
   /** Updates the shared checkout error state. */
@@ -41,34 +51,62 @@ interface UseCheckoutCouponProps {
 }
 
 /**
- * Manages coupon application and preview during checkout.
+ * Determines whether checkout submission has already started.
+ *
+ * @param session - Current checkout session.
+ * @returns True when submission identifiers or results exist.
+ */
+function hasStartedSubmission(session: CheckoutSession): boolean {
+  return Boolean(
+    session.orderIdempotencyKey ||
+    session.bulkRequestIdempotencyKey ||
+    session.submission,
+  );
+}
+
+/**
+ * Manages checkout coupon application and validation.
  *
  * @param props - Coupon management dependencies.
- * @returns Coupon preview, validation state, and coupon actions.
+ * @returns Coupon state and actions.
  */
 export function useCheckoutCoupon({
   session,
   sessionRef,
   purchaseMode,
   hasOnlineItems,
+  cartSignature,
   isRestoring,
   isCartLoading,
   commitSession,
   setError,
 }: UseCheckoutCouponProps) {
   const [preview, setPreview] = useState<CheckoutCouponPreview | null>(null);
-  const [isValidating, setIsValidating] = useState(false);
+
+  const [validatedCartSignature, setValidatedCartSignature] = useState<
+    string | null
+  >(null);
+
+  const [isManuallyValidating, setIsManuallyValidating] = useState(false);
 
   const validationRequestRef = useRef(0);
 
   /**
-   * Applies a coupon after validating it against the backend cart.
+   * Determines whether coupon operations are currently allowed.
+   */
+  const canUseCoupon =
+    purchaseMode === "SPLIT" &&
+    hasOnlineItems &&
+    !hasStartedSubmission(session);
+
+  /**
+   * Applies and validates a coupon entered by the customer.
    *
    * @param code - Coupon code entered by the customer.
-   * @returns Resolves after the coupon preview is loaded.
+   * @returns Resolves when validation finishes.
    */
   const applyCoupon = useCallback(
-    async (code: string) => {
+    async (code: string): Promise<void> => {
       const normalizedCode = code.trim().toUpperCase();
 
       if (!normalizedCode) {
@@ -76,23 +114,19 @@ export function useCheckoutCoupon({
         return;
       }
 
-      if (purchaseMode === "ALL_BULK" || !hasOnlineItems) {
+      if (purchaseMode !== "SPLIT" || !hasOnlineItems) {
         setError("کد تخفیف فقط برای سفارش آنلاین قابل استفاده است.");
         return;
       }
 
-      if (
-        sessionRef.current.orderIdempotencyKey ||
-        sessionRef.current.bulkRequestIdempotencyKey ||
-        sessionRef.current.submission
-      ) {
+      if (hasStartedSubmission(sessionRef.current)) {
         setError("پس از شروع ثبت سفارش، امکان تغییر کد تخفیف وجود ندارد.");
         return;
       }
 
       const requestId = ++validationRequestRef.current;
 
-      setIsValidating(true);
+      setIsManuallyValidating(true);
       setError(null);
 
       try {
@@ -104,14 +138,19 @@ export function useCheckoutCoupon({
 
         const currentSession = sessionRef.current;
 
+        if (hasStartedSubmission(currentSession)) {
+          return;
+        }
+
         commitSession({
           ...currentSession,
           couponCode: result.couponCode,
         });
 
         setPreview(result);
+        setValidatedCartSignature(cartSignature);
         setError(null);
-      } catch (validationError) {
+      } catch (validationError: unknown) {
         if (requestId !== validationRequestRef.current) {
           return;
         }
@@ -123,11 +162,18 @@ export function useCheckoutCoupon({
         );
       } finally {
         if (requestId === validationRequestRef.current) {
-          setIsValidating(false);
+          setIsManuallyValidating(false);
         }
       }
     },
-    [commitSession, hasOnlineItems, purchaseMode, sessionRef, setError],
+    [
+      cartSignature,
+      commitSession,
+      hasOnlineItems,
+      purchaseMode,
+      sessionRef,
+      setError,
+    ],
   );
 
   /**
@@ -138,11 +184,7 @@ export function useCheckoutCoupon({
 
     const currentSession = sessionRef.current;
 
-    if (
-      currentSession.orderIdempotencyKey ||
-      currentSession.bulkRequestIdempotencyKey ||
-      currentSession.submission
-    ) {
+    if (hasStartedSubmission(currentSession)) {
       return;
     }
 
@@ -152,27 +194,40 @@ export function useCheckoutCoupon({
     });
 
     setPreview(null);
-    setIsValidating(false);
+    setValidatedCartSignature(null);
+    setIsManuallyValidating(false);
     setError(null);
   }, [commitSession, sessionRef, setError]);
 
   /**
-   * Revalidates a persisted coupon after restoring the checkout session.
+   * Revalidates the stored coupon when the online cart changes.
    *
-   * @remarks
-   * A stored coupon is never trusted without a fresh backend validation.
+   * State updates are performed only inside asynchronous callbacks,
+   * not synchronously inside the effect body.
    */
   useEffect(() => {
     const couponCode = session.couponCode;
 
-    if (
-      !couponCode ||
-      isRestoring ||
-      isCartLoading ||
-      !hasOnlineItems ||
-      purchaseMode !== "SPLIT" ||
-      preview?.couponCode === couponCode
-    ) {
+    if (!couponCode || isRestoring || isCartLoading) {
+      return;
+    }
+
+    if (hasStartedSubmission(session)) {
+      return;
+    }
+
+    if (!canUseCoupon) {
+      validationRequestRef.current += 1;
+
+      commitSession({
+        ...sessionRef.current,
+        couponCode: null,
+      });
+
+      return;
+    }
+
+    if (validatedCartSignature === cartSignature) {
       return;
     }
 
@@ -186,6 +241,8 @@ export function useCheckoutCoupon({
         }
 
         setPreview(result);
+        setValidatedCartSignature(cartSignature);
+        setError(null);
       })
       .catch((validationError: unknown) => {
         if (!isActive || requestId !== validationRequestRef.current) {
@@ -194,17 +251,20 @@ export function useCheckoutCoupon({
 
         const currentSession = sessionRef.current;
 
-        commitSession({
-          ...currentSession,
-          couponCode: null,
-        });
+        if (!hasStartedSubmission(currentSession)) {
+          commitSession({
+            ...currentSession,
+            couponCode: null,
+          });
+        }
 
         setPreview(null);
+        setValidatedCartSignature(null);
 
         setError(
           validationError instanceof Error
             ? validationError.message
-            : "اعتبار کد تخفیف ذخیره‌شده تأیید نشد.",
+            : "اعتبار کد تخفیف تأیید نشد.",
         );
       });
 
@@ -212,21 +272,28 @@ export function useCheckoutCoupon({
       isActive = false;
     };
   }, [
+    canUseCoupon,
+    cartSignature,
     commitSession,
-    hasOnlineItems,
     isCartLoading,
     isRestoring,
-    preview?.couponCode,
-    purchaseMode,
+    session,
     session.couponCode,
     sessionRef,
     setError,
+    validatedCartSignature,
   ]);
 
+  /**
+   * Exposes the preview only when it belongs to the current cart.
+   */
+  const currentPreview =
+    canUseCoupon && validatedCartSignature === cartSignature ? preview : null;
+
   return {
-    couponCode: session.couponCode,
-    couponPreview: preview,
-    isValidatingCoupon: isValidating,
+    couponCode: canUseCoupon ? session.couponCode : null,
+    couponPreview: currentPreview,
+    isValidatingCoupon: canUseCoupon && isManuallyValidating,
     applyCoupon,
     removeCoupon,
   };

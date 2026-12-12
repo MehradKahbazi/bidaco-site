@@ -153,11 +153,27 @@ export function useCheckout() {
   const hasBulkItems = bulkItems.length > 0;
   const hasCartItems = effectiveItems.length > 0;
 
+  const onlineCartSignature = useMemo(
+    () =>
+      JSON.stringify(
+        onlineItems
+          .map((item) => ({
+            variantId: item.variant.id,
+            quantity: item.quantity,
+            unitPrice: item.unitPrice,
+            totalPrice: item.totalPrice,
+          }))
+          .sort((a, b) => a.variantId - b.variantId),
+      ),
+    [onlineItems],
+  );
+
   const checkoutCoupon = useCheckoutCoupon({
     session,
     sessionRef,
     purchaseMode: session.purchaseMode,
     hasOnlineItems,
+    cartSignature: onlineCartSignature,
     isRestoring,
     isCartLoading,
     commitSession,
