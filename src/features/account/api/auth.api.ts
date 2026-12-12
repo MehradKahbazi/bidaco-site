@@ -10,6 +10,8 @@ import type {
   RequestOtpInput,
   VerifyOtpInput,
   AuthUser,
+  ChangePasswordResult,
+  ChangePasswordInput,
 } from "../types/auth-api.types";
 
 /**
@@ -195,5 +197,23 @@ export async function loginWithGoogle(
 export async function logout(): Promise<ApiEnvelope<null>> {
   return clientApi<ApiEnvelope<null>>("/auth/logout", {
     method: "POST",
+  });
+}
+
+/**
+ * Changes the password of the currently authenticated user.
+ *
+ * The request is sent through the Next.js BFF. The access token
+ * is read server-side from the HttpOnly authentication cookie.
+ *
+ * @param input - Current and new password values.
+ * @returns Password change confirmation.
+ */
+export async function changePassword(
+  input: ChangePasswordInput,
+): Promise<ApiEnvelope<ChangePasswordResult>> {
+  return clientApi<ApiEnvelope<ChangePasswordResult>>("/auth/password/change", {
+    method: "PATCH",
+    body: JSON.stringify(input),
   });
 }

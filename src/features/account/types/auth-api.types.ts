@@ -56,3 +56,18 @@ export enum UserRole {
   ADMIN = "ADMIN",
   STAFF = "STAFF",
 }
+
+/**
+ * Defines the credentials required to change an account password.
+ */
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/**
+ * Represents the result of a successful password change.
+ */
+export interface ChangePasswordResult {
+  changed: boolean;
+}

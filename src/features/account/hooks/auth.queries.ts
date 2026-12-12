@@ -12,9 +12,11 @@ import {
   verifyOtp,
   loginWithGoogle,
   logout,
+  changePassword,
 } from "../api/auth.api";
 
 import type {
+  ChangePasswordInput,
   GoogleLoginInput,
   LoginPasswordInput,
   RegisterPasswordInput,
@@ -240,5 +242,22 @@ export function useLogout() {
     onSuccess: () => {
       queryClient.clear();
     },
+  });
+}
+
+/**
+ * Changes the authenticated user's password.
+ *
+ * @returns React Query mutation for changing the account password.
+ */
+export function useChangePassword() {
+  return useMutation({
+    /**
+     * Sends the password change request to the authentication API.
+     *
+     * @param input - Current and new password values.
+     * @returns Password change response.
+     */
+    mutationFn: (input: ChangePasswordInput) => changePassword(input),
   });
 }
