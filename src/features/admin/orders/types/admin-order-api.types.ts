@@ -11,6 +11,16 @@ export type AdminOrderStatus =
   | "CANCELED";
 
 /**
+ * Shipment fulfillment statuses supported by the backend.
+ */
+export type AdminShipmentStatus =
+  | "PENDING"
+  | "PREPARING"
+  | "SHIPPED"
+  | "DELIVERED"
+  | "CANCELED";
+
+/**
  * Customer information returned with an administrative order.
  */
 export interface AdminOrderApiCustomer {
@@ -50,10 +60,28 @@ export interface AdminOrderApiShippingAddress {
 }
 
 /**
+ * Shipping method associated with an order shipment.
+ */
+export interface AdminOrderApiShippingMethod {
+  id: number;
+  name: string;
+  price: string;
+}
+
+/**
+ * Shipment information associated with an order.
+ */
+export interface AdminOrderApiShipment {
+  id: number;
+  status: AdminShipmentStatus;
+  trackingNumber: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  shippingMethod: AdminOrderApiShippingMethod;
+}
+
+/**
  * Administrative order returned by the backend.
- *
- * Payment and shipment details are intentionally excluded because
- * they are managed by separate backend modules.
  */
 export interface AdminOrderApi {
   id: number;
@@ -73,6 +101,7 @@ export interface AdminOrderApi {
   user: AdminOrderApiCustomer;
   items: AdminOrderApiLineItem[];
   shippingAddress: AdminOrderApiShippingAddress | null;
+  shipments: AdminOrderApiShipment[];
 }
 
 /**

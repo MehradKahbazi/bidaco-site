@@ -1,3 +1,6 @@
+/**
+ * Legacy order statuses used by administrative mock data.
+ */
 export type OrderStatus =
   | "pending"
   | "confirmed"
@@ -7,8 +10,14 @@ export type OrderStatus =
   | "cancelled"
   | "returned";
 
+/**
+ * Legacy payment statuses used by administrative mock data.
+ */
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 
+/**
+ * Product information stored in a legacy order item.
+ */
 export type OrderItem = {
   productId: string;
   productName: string;
@@ -18,6 +27,9 @@ export type OrderItem = {
   image?: string;
 };
 
+/**
+ * An event in the legacy order fulfillment timeline.
+ */
 export type OrderTimelineEvent = {
   id: string;
   title: string;
@@ -26,6 +38,9 @@ export type OrderTimelineEvent = {
   completed: boolean;
 };
 
+/**
+ * Legacy administrative order structure used by mock data.
+ */
 export type AdminOrder = {
   id: string;
   orderNumber: string;

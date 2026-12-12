@@ -20,17 +20,18 @@ import OrderPaymentSection from "./OrderPaymentSection";
 import OrderNote from "./OrderNote";
 
 /**
- * Defines the properties of the order details page.
+ * Defines the properties of the administrative order details page.
  */
-type OrderDetailsProps = {
+interface OrderDetailsProps {
+  /** Identifier of the order to retrieve. */
   orderId: number;
-};
+}
 
 /**
  * Coordinates order data retrieval and administrative order actions.
  *
  * @param props - Order identifier.
- * @returns Complete administrative order details page.
+ * @returns Complete administrative order details interface.
  */
 export default function OrderDetails({ orderId }: OrderDetailsProps) {
   const [notice, setNotice] = useState("");
@@ -192,7 +193,10 @@ export default function OrderDetails({ orderId }: OrderDetailsProps) {
         <div className="space-y-4 xl:col-span-2">
           <OrderItemsSection items={order.items} />
 
-          <OrderShippingSection shippingAddress={order.shippingAddress} />
+          <OrderShippingSection
+            shippingAddress={order.shippingAddress}
+            shipments={order.shipments}
+          />
 
           <OrderTimelineSection order={order} />
         </div>
