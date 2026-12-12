@@ -6,6 +6,8 @@ import type {
   AdminCustomersQuery,
 } from "../types/admin-customer-api.types";
 
+import type { AdminCustomerDetailApi } from "../types/admin-customer-detail-api.types";
+
 /**
  * Default number of customers requested per listing page.
  */
@@ -19,6 +21,9 @@ export const adminCustomerKeys = {
   lists: () => [...adminCustomerKeys.all, "list"] as const,
   list: (query: AdminCustomersQuery) =>
     [...adminCustomerKeys.lists(), query] as const,
+  details: () => [...adminCustomerKeys.all, "detail"] as const,
+  detail: (customerId: number) =>
+    [...adminCustomerKeys.details(), customerId] as const,
 };
 
 /**
@@ -48,6 +53,22 @@ export async function getAdminCustomers(
   const response = await clientApi<
     AdminCustomerApiResponse<AdminCustomersPage>
   >(`/admin/customers?${params.toString()}`);
+
+  return response.data;
+}
+
+/**
+ * Retrieves one customer with addresses and order history.
+ *
+ * @param customerId - Customer identifier.
+ * @returns Customer details and purchase statistics.
+ */
+export async function getAdminCustomer(
+  customerId: number,
+): Promise<AdminCustomerDetailApi> {
+  const response = await clientApi<
+    AdminCustomerApiResponse<AdminCustomerDetailApi>
+  >(`/admin/customers/${customerId}`);
 
   return response.data;
 }

@@ -1,20 +1,29 @@
 import { notFound } from "next/navigation";
 
 import CustomerDetails from "@/features/admin/customers/components/CustomerDetails";
-import { mockCustomers } from "@/features/admin/customers/data/customers.mock";
 
+/**
+ * Defines the dynamic administrative customer page parameters.
+ */
 type PageProps = {
-  params: Promise<{ id: string }>;
+  params: Promise<{
+    id: string;
+  }>;
 };
 
+/**
+ * Renders the administrative details page for one customer.
+ *
+ * @param props - Next.js page properties.
+ * @returns Customer details page.
+ */
 export default async function CustomerDetailsPage({ params }: PageProps) {
   const { id } = await params;
+  const customerId = Number(id);
 
-  const customer = mockCustomers.find((item) => item.id === id);
-
-  if (!customer) {
+  if (!Number.isSafeInteger(customerId) || customerId <= 0) {
     notFound();
   }
 
-  return <CustomerDetails customer={customer} />;
+  return <CustomerDetails customerId={customerId} />;
 }
