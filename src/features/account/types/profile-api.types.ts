@@ -1,13 +1,11 @@
 import type { AuthUser } from "./auth-api.types";
 
 /**
- * Defines the profile fields that an authenticated customer can update.
+ * Defines the editable profile fields.
  */
 export interface UpdateProfileInput {
   firstName: string;
   lastName: string;
-  mobile: string | null;
-  email: string | null;
 }
 
 /**

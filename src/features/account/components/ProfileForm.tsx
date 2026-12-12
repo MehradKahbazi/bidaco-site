@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { CheckCircle2, LoaderCircle, Save } from "lucide-react";
+import { CheckCircle2, Info, LoaderCircle, Save } from "lucide-react";
 
 import { useUpdateProfile } from "../hooks/profile.queries";
 
@@ -29,15 +29,13 @@ type ProfileFormProps = {
 type ProfileFormValues = {
   firstName: string;
   lastName: string;
-  mobile: string;
-  email: string;
 };
 
 /**
  * Provides the authenticated customer's profile editing form.
  *
- * Profile updates are handled through the account API and React Query hook.
- * The current-user cache is synchronized after a successful update.
+ * Contact information is displayed as read-only until ownership
+ * verification is implemented.
  *
  * @param props - Initial profile information.
  * @returns Customer profile editing form.
@@ -45,14 +43,18 @@ type ProfileFormValues = {
 export default function ProfileForm({ initialData }: ProfileFormProps) {
   const updateProfileMutation = useUpdateProfile();
 
-  const [values, setValues] = useState<ProfileFormValues>(initialData);
+  const [values, setValues] = useState<ProfileFormValues>({
+    firstName: initialData.firstName,
+    lastName: initialData.lastName,
+  });
+
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">(
     "success",
   );
 
   /**
-   * Updates a single profile field.
+   * Updates a single editable profile field.
    *
    * @param field - Profile field to update.
    * @param value - New field value.
@@ -70,7 +72,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
   }
 
   /**
-   * Updates form values using the latest backend response.
+   * Synchronizes editable form values with the backend response.
    *
    * @param profile - Updated profile returned by the backend.
    */
@@ -78,8 +80,6 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
     setValues({
       firstName: profile.firstName ?? "",
       lastName: profile.lastName ?? "",
-      mobile: profile.mobile ?? "",
-      email: profile.email ?? "",
     });
   }
 
@@ -100,8 +100,6 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
 
     const firstName = values.firstName.trim();
     const lastName = values.lastName.trim();
-    const mobile = values.mobile.trim();
-    const email = values.email.trim().toLowerCase();
 
     if (!firstName || !lastName) {
       setMessageType("error");
@@ -112,8 +110,6 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
     const payload: UpdateProfileInput = {
       firstName,
       lastName,
-      mobile: mobile || null,
-      email: email || null,
     };
 
     setMessage("");
@@ -134,50 +130,20 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
     }
   }
 
-  const fields: {
+  const editableFields: {
     name: keyof ProfileFormValues;
     label: string;
-    required: boolean;
     autoComplete: string;
-    type: string;
-    direction: "rtl" | "ltr";
-    maxLength: number;
   }[] = [
     {
       name: "firstName",
       label: "نام",
-      required: true,
       autoComplete: "given-name",
-      type: "text",
-      direction: "rtl",
-      maxLength: 100,
     },
     {
       name: "lastName",
       label: "نام خانوادگی",
-      required: true,
       autoComplete: "family-name",
-      type: "text",
-      direction: "rtl",
-      maxLength: 100,
-    },
-    {
-      name: "mobile",
-      label: "شماره موبایل",
-      required: false,
-      autoComplete: "tel",
-      type: "tel",
-      direction: "ltr",
-      maxLength: 30,
-    },
-    {
-      name: "email",
-      label: "ایمیل",
-      required: false,
-      autoComplete: "email",
-      type: "email",
-      direction: "ltr",
-      maxLength: 255,
     },
   ];
 
@@ -186,7 +152,7 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        {fields.map((field) => (
+        {editableFields.map((field) => (
           <div key={field.name} className="space-y-2">
             <label
               htmlFor={field.name}
@@ -198,20 +164,68 @@ export default function ProfileForm({ initialData }: ProfileFormProps) {
             <input
               id={field.name}
               name={field.name}
-              type={field.type}
+              type="text"
               value={values[field.name]}
               onChange={(event) =>
                 handleFieldChange(field.name, event.target.value)
               }
-              required={field.required}
-              maxLength={field.maxLength}
+              required
+              maxLength={100}
               autoComplete={field.autoComplete}
-              dir={field.direction}
+              dir="rtl"
               disabled={isSubmitting}
               className="w-full rounded-xl border border-[#eae9e3] bg-[#fffefb] px-4 py-3 text-sm text-gray-800 outline-none transition focus:border-[#123f35] focus:ring-2 focus:ring-[#123f35]/10 disabled:cursor-not-allowed disabled:opacity-60"
             />
           </div>
         ))}
+
+        <div className="space-y-2">
+          <label
+            htmlFor="mobile"
+            className="block text-sm font-medium text-gray-700"
+          >
+            شماره موبایل
+          </label>
+
+          <input
+            id="mobile"
+            name="mobile"
+            type="tel"
+            value={initialData.mobile}
+            readOnly
+            dir="ltr"
+            autoComplete="tel"
+            className="w-full cursor-not-allowed rounded-xl border border-[#eae9e3] bg-gray-50 px-4 py-3 text-left text-sm text-gray-500 outline-none"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label
+            htmlFor="email"
+            className="block text-sm font-medium text-gray-700"
+          >
+            ایمیل
+          </label>
+
+          <input
+            id="email"
+            name="email"
+            type="email"
+            value={initialData.email}
+            readOnly
+            dir="ltr"
+            autoComplete="email"
+            className="w-full cursor-not-allowed rounded-xl border border-[#eae9e3] bg-gray-50 px-4 py-3 text-left text-sm text-gray-500 outline-none"
+          />
+        </div>
+      </div>
+
+      <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+        <Info size={18} className="mt-0.5 shrink-0" />
+        <p>
+          برای تغییر شماره موبایل یا ایمیل، ابتدا باید مالکیت اطلاعات جدید تأیید
+          شود. امکان تغییر این اطلاعات در حال حاضر غیرفعال است.
+        </p>
       </div>
 
       {message && (

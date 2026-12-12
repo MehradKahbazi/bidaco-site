@@ -7,12 +7,9 @@ import type {
 } from "../types/profile-api.types";
 
 /**
- * Updates the authenticated customer's profile.
+ * Updates the authenticated customer's editable profile information.
  *
- * The request is sent through the Next.js BFF, which forwards it to
- * the backend using the HttpOnly authentication cookie.
- *
- * @param input - Profile fields to update.
+ * @param input - Editable profile fields.
  * @returns The updated customer profile.
  */
 export async function updateProfile(
