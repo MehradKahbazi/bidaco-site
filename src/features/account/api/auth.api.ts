@@ -12,6 +12,9 @@ import type {
   AuthUser,
   ChangePasswordResult,
   ChangePasswordInput,
+  PasswordStatus,
+  SetPasswordInput,
+  SetPasswordResult,
 } from "../types/auth-api.types";
 
 /**
@@ -214,6 +217,34 @@ export async function changePassword(
 ): Promise<ApiEnvelope<ChangePasswordResult>> {
   return clientApi<ApiEnvelope<ChangePasswordResult>>("/auth/password/change", {
     method: "PATCH",
+    body: JSON.stringify(input),
+  });
+}
+
+/**
+ * Retrieves whether the authenticated user has a password configured.
+ *
+ * @returns Password configuration status.
+ */
+export async function getPasswordStatus(): Promise<PasswordStatus> {
+  const response = await clientApi<ApiEnvelope<PasswordStatus>>(
+    "/auth/password/status",
+  );
+
+  return response.data;
+}
+
+/**
+ * Sets the first password for the authenticated user.
+ *
+ * @param input - New password data.
+ * @returns Password configuration confirmation.
+ */
+export async function setPassword(
+  input: SetPasswordInput,
+): Promise<ApiEnvelope<SetPasswordResult>> {
+  return clientApi<ApiEnvelope<SetPasswordResult>>("/auth/password/set", {
+    method: "POST",
     body: JSON.stringify(input),
   });
 }

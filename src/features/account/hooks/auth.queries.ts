@@ -13,6 +13,8 @@ import {
   loginWithGoogle,
   logout,
   changePassword,
+  getPasswordStatus,
+  setPassword,
 } from "../api/auth.api";
 
 import type {
@@ -21,6 +23,7 @@ import type {
   LoginPasswordInput,
   RegisterPasswordInput,
   RequestOtpInput,
+  SetPasswordInput,
   VerifyOtpInput,
 } from "../types/auth-api.types";
 
@@ -259,5 +262,38 @@ export function useChangePassword() {
      * @returns Password change response.
      */
     mutationFn: (input: ChangePasswordInput) => changePassword(input),
+  });
+}
+
+/**
+ * Retrieves the authenticated user's password configuration status.
+ *
+ * @returns React Query result containing the password status.
+ */
+export function usePasswordStatus() {
+  return useQuery({
+    queryKey: [...authKeys.all, "password-status"],
+    queryFn: getPasswordStatus,
+    retry: false,
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
+ * Sets the first password for the authenticated user.
+ *
+ * @returns React Query mutation for configuring password authentication.
+ */
+export function useSetPassword() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (input: SetPasswordInput) => setPassword(input),
+
+    onSuccess: () => {
+      queryClient.setQueryData([...authKeys.all, "password-status"], {
+        hasPassword: true,
+      });
+    },
   });
 }

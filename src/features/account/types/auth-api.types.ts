@@ -71,3 +71,24 @@ export interface ChangePasswordInput {
 export interface ChangePasswordResult {
   changed: boolean;
 }
+
+/**
+ * Represents the authenticated user's password configuration status.
+ */
+export interface PasswordStatus {
+  hasPassword: boolean;
+}
+
+/**
+ * Defines the new password required to enable password authentication.
+ */
+export interface SetPasswordInput {
+  newPassword: string;
+}
+
+/**
+ * Represents the result of successfully configuring a password.
+ */
+export interface SetPasswordResult {
+  configured: boolean;
+}

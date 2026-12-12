@@ -2,9 +2,20 @@
 
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CheckCircle2, Eye, EyeOff, LoaderCircle, Save } from "lucide-react";
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Info,
+  LoaderCircle,
+  Save,
+} from "lucide-react";
 
-import { useChangePassword } from "../hooks/auth.queries";
+import {
+  useChangePassword,
+  usePasswordStatus,
+  useSetPassword,
+} from "../hooks/auth.queries";
 
 /**
  * Identifies the password fields supported by the form.
@@ -12,16 +23,20 @@ import { useChangePassword } from "../hooks/auth.queries";
 type PasswordField = "currentPassword" | "newPassword" | "confirmPassword";
 
 /**
- * Provides the authenticated customer's password change form.
+ * Provides password configuration and management for the authenticated user.
  *
- * Password changes are handled through the account authentication hook.
+ * Users without a password can configure their first password.
+ * Users with an existing password must provide their current password
+ * before changing it.
  *
- * @returns Password change form.
+ * @returns Password configuration form.
  */
 export default function ChangePasswordForm() {
   const formRef = useRef<HTMLFormElement>(null);
 
+  const passwordStatusQuery = usePasswordStatus();
   const changePasswordMutation = useChangePassword();
+  const setPasswordMutation = useSetPassword();
 
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">(
@@ -36,6 +51,11 @@ export default function ChangePasswordForm() {
     confirmPassword: false,
   });
 
+  const hasPassword = passwordStatusQuery.data?.hasPassword ?? false;
+
+  const isSubmitting =
+    changePasswordMutation.isPending || setPasswordMutation.isPending;
+
   /**
    * Toggles password visibility for the selected field.
    *
@@ -49,7 +69,17 @@ export default function ChangePasswordForm() {
   }
 
   /**
-   * Handles password change form submission.
+   * Displays a validation or API error.
+   *
+   * @param text - Error message to display.
+   */
+  function showError(text: string): void {
+    setMessageType("error");
+    setMessage(text);
+  }
+
+  /**
+   * Handles password form submission.
    *
    * @param event - Form submission event.
    */
@@ -58,59 +88,61 @@ export default function ChangePasswordForm() {
   ): Promise<void> {
     event.preventDefault();
 
-    if (changePasswordMutation.isPending) {
+    if (isSubmitting) {
       return;
     }
 
-    const form = event.currentTarget;
-    const formData = new FormData(form);
+    const formData = new FormData(event.currentTarget);
 
     const currentPassword = String(formData.get("currentPassword") ?? "");
-
     const newPassword = String(formData.get("newPassword") ?? "");
-
     const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
-    if (currentPassword.length < 8 || currentPassword.length > 128) {
-      setMessageType("error");
-      setMessage("رمز عبور فعلی معتبر نیست.");
-      return;
+    if (hasPassword) {
+      if (currentPassword.length < 8 || currentPassword.length > 128) {
+        showError("رمز عبور فعلی معتبر نیست.");
+        return;
+      }
     }
 
     if (newPassword.length < 8 || newPassword.length > 128) {
-      setMessageType("error");
-      setMessage("رمز عبور جدید باید بین ۸ تا ۱۲۸ کاراکتر باشد.");
+      showError("رمز عبور جدید باید بین ۸ تا ۱۲۸ کاراکتر باشد.");
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setMessageType("error");
-      setMessage("تکرار رمز عبور با رمز عبور جدید مطابقت ندارد.");
+      showError("تکرار رمز عبور با رمز عبور جدید مطابقت ندارد.");
       return;
     }
 
-    if (currentPassword === newPassword) {
-      setMessageType("error");
-      setMessage("رمز عبور جدید باید با رمز فعلی متفاوت باشد.");
+    if (hasPassword && currentPassword === newPassword) {
+      showError("رمز عبور جدید باید با رمز فعلی متفاوت باشد.");
       return;
     }
 
     setMessage("");
 
     try {
-      await changePasswordMutation.mutateAsync({
-        currentPassword,
-        newPassword,
-      });
+      if (hasPassword) {
+        await changePasswordMutation.mutateAsync({
+          currentPassword,
+          newPassword,
+        });
+
+        setMessage("رمز عبور با موفقیت تغییر کرد.");
+      } else {
+        await setPasswordMutation.mutateAsync({
+          newPassword,
+        });
+
+        setMessage("رمز عبور با موفقیت برای حساب شما تعریف شد.");
+      }
 
       formRef.current?.reset();
-
       setMessageType("success");
-      setMessage("رمز عبور با موفقیت تغییر کرد.");
     } catch (error) {
-      setMessageType("error");
-      setMessage(
-        error instanceof Error ? error.message : "تغییر رمز عبور انجام نشد.",
+      showError(
+        error instanceof Error ? error.message : "عملیات رمز عبور انجام نشد.",
       );
     }
   }
@@ -120,11 +152,15 @@ export default function ChangePasswordForm() {
     label: string;
     autoComplete: string;
   }[] = [
-    {
-      name: "currentPassword",
-      label: "رمز عبور فعلی",
-      autoComplete: "current-password",
-    },
+    ...(hasPassword
+      ? [
+          {
+            name: "currentPassword" as const,
+            label: "رمز عبور فعلی",
+            autoComplete: "current-password",
+          },
+        ]
+      : []),
     {
       name: "newPassword",
       label: "رمز عبور جدید",
@@ -137,10 +173,45 @@ export default function ChangePasswordForm() {
     },
   ];
 
-  const isSubmitting = changePasswordMutation.isPending;
+  if (passwordStatusQuery.isLoading) {
+    return (
+      <div className="flex items-center gap-2 py-4 text-sm text-gray-500">
+        <LoaderCircle size={18} className="animate-spin" />
+        در حال بررسی وضعیت رمز عبور...
+      </div>
+    );
+  }
+
+  if (passwordStatusQuery.isError) {
+    return (
+      <div className="space-y-3">
+        <p role="alert" className="text-sm text-red-700">
+          دریافت وضعیت رمز عبور امکان‌پذیر نیست.
+        </p>
+
+        <button
+          type="button"
+          onClick={() => passwordStatusQuery.refetch()}
+          className="rounded-xl border border-[#eae9e3] px-4 py-2 text-sm font-medium text-[#123f35] transition hover:bg-gray-50"
+        >
+          تلاش مجدد
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-5">
+      {!hasPassword && (
+        <div className="flex items-start gap-2 rounded-xl bg-[#edf4e9] p-3 text-sm text-[#123f35]">
+          <Info size={18} className="mt-0.5 shrink-0" />
+          <p>
+            برای حساب شما هنوز رمز عبوری تعریف نشده است. می‌توانید با تعریف رمز
+            عبور، علاوه بر روش ورود فعلی، از ورود با رمز نیز استفاده کنید.
+          </p>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2">
         {fields.map((field) => (
           <div key={field.name} className="space-y-2">
@@ -188,7 +259,7 @@ export default function ChangePasswordForm() {
       </div>
 
       <p className="text-xs leading-6 text-gray-500">
-        رمز عبور جدید باید حداقل ۸ و حداکثر ۱۲۸ کاراکتر داشته باشد.
+        رمز عبور باید حداقل ۸ و حداکثر ۱۲۸ کاراکتر داشته باشد.
       </p>
 
       {message && (
@@ -224,7 +295,7 @@ export default function ChangePasswordForm() {
           ) : (
             <>
               <Save size={18} />
-              تغییر رمز عبور
+              {hasPassword ? "تغییر رمز عبور" : "تعریف رمز عبور"}
             </>
           )}
         </button>
