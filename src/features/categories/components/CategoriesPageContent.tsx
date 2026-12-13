@@ -1,11 +1,18 @@
 import { getCategories } from "../api/categories.api";
+import { getPublicMediaUrl } from "@/lib/media/media-url";
 
 import CategoriesHero from "./CategoriesHero";
 import CategoriesSectionHeading from "./CategoriesSectionHeading";
 import CategoryListingCard from "./CategoryListingCard";
 
+/** Fallback image used when a category has no image. */
+const CATEGORY_IMAGE_FALLBACK = "/images/cat-copy.jpg";
+
 /**
  * Fetches and displays all active categories.
+ *
+ * Category image URLs are resolved on the server before being
+ * passed to the category listing card.
  *
  * @returns Categories landing page content.
  */
@@ -31,6 +38,13 @@ export default async function CategoriesPageContent() {
     );
   }
 
+  const preparedCategories = categories.map((category) => ({
+    category,
+    imageUrl: category.image?.trim()
+      ? getPublicMediaUrl(category.image)
+      : CATEGORY_IMAGE_FALLBACK,
+  }));
+
   return (
     <main dir="rtl" className="min-h-screen bg-[#fffefb]">
       <CategoriesHero />
@@ -38,10 +52,14 @@ export default async function CategoriesPageContent() {
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
         <CategoriesSectionHeading count={categories.length} />
 
-        {categories.length > 0 ? (
+        {preparedCategories.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-            {categories.map((category) => (
-              <CategoryListingCard key={category.id} category={category} />
+            {preparedCategories.map(({ category, imageUrl }) => (
+              <CategoryListingCard
+                key={category.id}
+                category={category}
+                imageSource={imageUrl}
+              />
             ))}
           </div>
         ) : (
