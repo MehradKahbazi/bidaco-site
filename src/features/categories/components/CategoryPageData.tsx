@@ -65,16 +65,13 @@ function normalizeFilters(params: CategorySearchParams) {
   const minPrice = parsePrice(params.minPrice);
   const maxPrice = parsePrice(params.maxPrice);
 
+  const hasInvalidPriceRange =
+    minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice;
+
   return {
     page: parsePage(params.page),
-    minPrice:
-      minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice
-        ? undefined
-        : minPrice,
-    maxPrice:
-      minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice
-        ? undefined
-        : maxPrice,
+    minPrice: hasInvalidPriceRange ? undefined : minPrice,
+    maxPrice: hasInvalidPriceRange ? undefined : maxPrice,
     inStock: params.inStock === "true",
     sort: SORT_OPTIONS.includes(params.sort as ProductSortOrder)
       ? (params.sort as ProductSortOrder)
@@ -130,15 +127,26 @@ export default async function CategoryPageData({
     productsError = true;
   }
 
+  const categoryImage = category.image
+    ? getPublicMediaUrl(category.image)
+    : "/images/cat-copy.jpg";
+
+  const children = category.children.map((child) => ({
+    ...child,
+    imageUrl: child.image
+      ? getPublicMediaUrl(child.image)
+      : "/images/cat-copy.jpg",
+  }));
+
   return (
     <CategoryPageContent
       category={{
         slug: category.slug,
         title: category.name,
         description: category.description ?? "",
-        image: category.image
-          ? getPublicMediaUrl(category.image)
-          : "/images/cat-copy.jpg",
+        image: categoryImage,
+        parent: category.parent,
+        children,
       }}
       products={products}
       totalProducts={totalProducts}

@@ -1,5 +1,6 @@
 import type { StorefrontProduct } from "@/features/products/types/product.types";
 import type { ProductSortOrder } from "@/features/products/api/products.api";
+import type { Category } from "./category.types";
 
 /** Product data prepared for category listing. */
 export type CategoryPageProduct = StorefrontProduct & {
@@ -9,14 +10,14 @@ export type CategoryPageProduct = StorefrontProduct & {
 
 /** Category information required by the category page. */
 export type CategoryPageCategory = {
-  /** Category slug. */
   slug: string;
-  /** Category display title. */
   title: string;
-  /** Category description. */
   description: string;
-  /** Category cover image. */
   image: string;
+  parent: Category | null;
+  children: (Category & {
+    imageUrl: string;
+  })[];
 };
 
 /** Filters applied to a category product listing. */

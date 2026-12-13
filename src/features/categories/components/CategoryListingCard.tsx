@@ -2,8 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-import { getPublicMediaUrl } from "@/lib/media/media-url";
-
 import type { Category } from "../types/category.types";
 
 /**
@@ -12,6 +10,8 @@ import type { Category } from "../types/category.types";
 type CategoryListingCardProps = {
   /** Category displayed by the card. */
   category: Category;
+  /** Public image URL resolved by the server component. */
+  imageSource: string;
 };
 
 /**
@@ -22,11 +22,8 @@ type CategoryListingCardProps = {
  */
 export default function CategoryListingCard({
   category,
+  imageSource,
 }: CategoryListingCardProps) {
-  const imageSource = category.image
-    ? getPublicMediaUrl(category.image)
-    : "/images/cat-copy.jpg";
-
   return (
     <Link
       href={`/category/${category.slug}`}

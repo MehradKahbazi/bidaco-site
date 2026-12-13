@@ -3,20 +3,24 @@
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
+import Link from "next/link";
 
 import CategoryFilters, { type CategoryFilterState } from "./CategoryFilters";
 import CategorySort from "./CategorySort";
 import CategoryPageHeader from "./CategoryPageHeader";
 import CategoryProductCard from "./CategoryProductCard";
+import CategoryListingCard from "./CategoryListingCard";
 
-import type { CategoryPageContentProps } from "../types/category-page.types";
+import type {
+  CategoryPageContentProps,
+  CategoryPageProduct,
+} from "../types/category-page.types";
 import type { ProductSortOrder } from "@/features/products/api/products.api";
 
-import Link from "next/link";
+export type { CategoryPageProduct };
 
-export type { CategoryPageProduct } from "../types/category-page.types";
 /**
- * Displays category information and server-filtered products.
+ * Displays category information, subcategories, and server-filtered products.
  *
  * @param props - Category page data prepared by the server.
  * @returns Interactive category listing.
@@ -108,7 +112,26 @@ export default function CategoryPageContent({
           description={category.description}
           image={category.image}
           productCount={totalProducts}
+          parent={category.parent}
         />
+
+        {category.children.length > 0 && (
+          <section className="mt-8">
+            <h2 className="text-lg font-bold text-[#123f35]">
+              زیر دسته‌بندی‌ها
+            </h2>
+
+            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {category.children.map((child) => (
+                <CategoryListingCard
+                  key={child.id}
+                  category={child}
+                  imageSource={child.imageUrl}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="mt-7 flex items-center justify-between gap-3 lg:hidden">
           <button
