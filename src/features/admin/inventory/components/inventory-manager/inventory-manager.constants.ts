@@ -7,9 +7,11 @@ export const INVENTORY_INPUT_CLASS =
 
 export const INVENTORY_MOVEMENT_LABELS: Record<InventoryMovementType, string> =
   {
-    PURCHASE: "خرید و ورود",
-    SALE: "فروش و خروج",
+    PURCHASE: "خرید",
+    SALE: "فروش",
     RETURN: "مرجوعی",
+    RECEIPT: "ورود دستی",
+    ISSUE: "خروج دستی",
     ADJUSTMENT: "اصلاح موجودی",
     RESERVE: "رزرو",
     RELEASE: "آزادسازی رزرو",

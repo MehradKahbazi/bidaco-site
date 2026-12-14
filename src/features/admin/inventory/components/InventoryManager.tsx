@@ -124,17 +124,27 @@ export default function InventoryManager() {
   }
 
   /**
-   * Submits a manual inventory adjustment.
+   * Submits a manual inventory movement.
+   *
+   * @param data Form data submitted from the adjustment dialog.
    */
   async function handleAdjustment(data: InventoryAdjustmentFormData) {
     if (!selectedStock) {
       return;
     }
 
+    const movementType =
+      adjustmentMode === "in"
+        ? "RECEIPT"
+        : adjustmentMode === "out"
+          ? "ISSUE"
+          : "ADJUSTMENT";
+
     try {
       await adjustmentMutation.mutateAsync({
         variantId: selectedStock.variant.id,
         warehouseId: selectedStock.warehouse.id,
+        movementType,
         quantityDelta: data.quantity,
         reason: data.reason,
       });

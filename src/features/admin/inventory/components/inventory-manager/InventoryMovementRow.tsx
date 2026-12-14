@@ -9,17 +9,26 @@ import {
 import type { InventoryMovementRowProps } from "./inventory-manager.types";
 
 /**
- * Displays one inventory movement history record.
+ * Displays one inventory movement history record,
+ * including its stock changes and responsible user.
+ *
+ * @param props Inventory movement row properties.
+ * @returns Inventory movement history row.
  */
 export default function InventoryMovementRow({
   movement,
 }: InventoryMovementRowProps) {
-  const actorName = movement.performedBy
+  const performedByName = movement.performedBy
     ? [movement.performedBy.firstName, movement.performedBy.lastName]
         .filter(Boolean)
         .join(" ")
-        .trim() || `کاربر شماره ${movement.performedBy.id}`
-    : "عملیات سیستمی";
+    : "";
+
+  const performedByLabel = movement.performedBy
+    ? performedByName || `کاربر #${movement.performedBy.id}`
+    : movement.performedByUserId
+      ? `کاربر #${movement.performedByUserId}`
+      : "سیستم یا کاربر حذف‌شده";
 
   return (
     <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
@@ -42,7 +51,9 @@ export default function InventoryMovementRow({
             {INVENTORY_MOVEMENT_LABELS[movement.type]}
           </p>
 
-          <p className="mt-1 text-xs text-gray-500">ثبت‌کننده: {actorName}</p>
+          <p className="mt-1 text-xs text-gray-500">
+            ثبت‌کننده: {performedByLabel}
+          </p>
         </div>
       </div>
 

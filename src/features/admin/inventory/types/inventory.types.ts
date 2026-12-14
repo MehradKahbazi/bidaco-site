@@ -8,6 +8,8 @@ export type InventoryMovementType =
   | "PURCHASE"
   | "SALE"
   | "RETURN"
+  | "RECEIPT"
+  | "ISSUE"
   | "ADJUSTMENT"
   | "RESERVE"
   | "RELEASE";
@@ -109,6 +111,7 @@ export interface InventoryMovement {
   updatedAt: string;
   variant: InventoryVariant;
   warehouse: InventoryWarehouse;
+  performedByUserId: number | null;
   performedBy: InventoryMovementActor | null;
 }
 
@@ -156,6 +159,7 @@ export interface InventoryMovementsQuery {
 export interface CreateInventoryAdjustmentPayload {
   variantId: number;
   warehouseId: number;
+  movementType: "RECEIPT" | "ISSUE" | "ADJUSTMENT";
   quantityDelta: number;
   reason: string;
 }
