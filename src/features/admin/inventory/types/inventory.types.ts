@@ -83,6 +83,15 @@ export interface InventoryStocksData {
 }
 
 /**
+ * User information exposed for an inventory movement actor.
+ */
+export interface InventoryMovementActor {
+  id: number;
+  firstName: string | null;
+  lastName: string | null;
+}
+
+/**
  * Historical inventory movement record.
  */
 export interface InventoryMovement {
@@ -100,6 +109,7 @@ export interface InventoryMovement {
   updatedAt: string;
   variant: InventoryVariant;
   warehouse: InventoryWarehouse;
+  performedBy: InventoryMovementActor | null;
 }
 
 /**

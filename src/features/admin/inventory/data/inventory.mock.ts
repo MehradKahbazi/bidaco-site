@@ -95,6 +95,7 @@ export const mockInventoryMovements: InventoryMovement[] = [
     reason: "ورود از تأمین‌کننده",
     createdAt: "2026-10-24T10:30:00.000Z",
     updatedAt: "2026-10-24T10:30:00.000Z",
+    performedBy: null,
     variant: {
       id: 1001,
       sku: "PAP-A4-001",
@@ -116,6 +117,7 @@ export const mockInventoryMovements: InventoryMovement[] = [
     variantId: 1002,
     warehouseId: 1,
     type: "SALE",
+    performedBy: null,
     quantity: 12,
     beforeQuantity: 20,
     afterQuantity: 8,
@@ -150,6 +152,7 @@ export const mockInventoryMovements: InventoryMovement[] = [
     afterQuantity: 3,
     referenceType: null,
     referenceId: null,
+    performedBy: null,
     reason: "اصلاح موجودی پس از شمارش انبار",
     createdAt: "2026-10-22T16:20:00.000Z",
     updatedAt: "2026-10-22T16:20:00.000Z",
