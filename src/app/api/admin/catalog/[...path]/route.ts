@@ -3,14 +3,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { proxyAuthenticatedUserRequest } from "@/lib/api/auth-bff";
 
 /**
+ * Backend routes corresponding to the catalog resources exposed by the BFF.
+ */
+const BACKEND_RESOURCE_PATHS: Record<string, string> = {
+  categories: "/admin/categories",
+  brands: "/admin/brands",
+  warehouses: "/admin/warehouses",
+  attributes: "/admin/attributes",
+};
+
+/**
  * Catalog resources available through the authenticated BFF.
  */
-const ALLOWED_CATALOG_RESOURCES = new Set([
-  "categories",
-  "brands",
-  "warehouses",
-  "attributes",
-]);
+const ALLOWED_CATALOG_RESOURCES = new Set(Object.keys(BACKEND_RESOURCE_PATHS));
 
 /**
  * Defines the dynamic path parameters for catalog requests.
@@ -67,6 +72,21 @@ function isAllowedPath(path: string[]): boolean {
 }
 
 /**
+ * Maps an allowed BFF resource path to its actual backend endpoint.
+ *
+ * @param path - Validated resource path.
+ * @returns Backend endpoint path.
+ */
+function getBackendPath(path: string[]): string {
+  const resource = path[0];
+
+  const backendResourcePath =
+    BACKEND_RESOURCE_PATHS[resource as keyof typeof BACKEND_RESOURCE_PATHS];
+
+  return `${backendResourcePath}${path.length > 1 ? `/${path.slice(1).join("/")}` : ""}`;
+}
+
+/**
  * Proxies an allowed catalog GET request to the backend.
  *
  * @param request - Incoming storefront request.
@@ -93,7 +113,7 @@ export async function GET(
 
   return proxyAuthenticatedUserRequest(
     request,
-    `/admin/${path.join("/")}${query}`,
+    `${getBackendPath(path)}${query}`,
   );
 }
 
@@ -131,7 +151,7 @@ export async function POST(
     );
   }
 
-  return proxyAuthenticatedUserRequest(request, `/admin/${path.join("/")}`);
+  return proxyAuthenticatedUserRequest(request, getBackendPath(path));
 }
 
 /**
@@ -159,7 +179,7 @@ export async function PATCH(
     path[2] === "values" &&
     /^\d+$/.test(path[3]);
 
-  if (!isAttributeUpdate && !isAttributeValueUpdate) {
+  if (!isAllowedPath(path) || (!isAttributeUpdate && !isAttributeValueUpdate)) {
     return NextResponse.json(
       {
         success: false,
@@ -169,7 +189,7 @@ export async function PATCH(
     );
   }
 
-  return proxyAuthenticatedUserRequest(request, `/admin/${path.join("/")}`);
+  return proxyAuthenticatedUserRequest(request, getBackendPath(path));
 }
 
 /**
@@ -197,7 +217,10 @@ export async function DELETE(
     path[2] === "values" &&
     /^\d+$/.test(path[3]);
 
-  if (!isAttributeDeletion && !isAttributeValueDeletion) {
+  if (
+    !isAllowedPath(path) ||
+    (!isAttributeDeletion && !isAttributeValueDeletion)
+  ) {
     return NextResponse.json(
       {
         success: false,
@@ -207,5 +230,5 @@ export async function DELETE(
     );
   }
 
-  return proxyAuthenticatedUserRequest(request, `/admin/${path.join("/")}`);
+  return proxyAuthenticatedUserRequest(request, getBackendPath(path));
 }
