@@ -394,7 +394,7 @@ export function useProductForm(productId?: string): UseProductFormReturn {
         path: string;
       }> | null;
 
-      if (!response.ok || !result?.data?.id) {
+      if (!response.ok || !result?.data?.id || !result.data.path?.trim()) {
         throw new Error(result?.message ?? "آپلود تصویر با خطا مواجه شد");
       }
 

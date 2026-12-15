@@ -100,8 +100,13 @@ export default function CategoryGeneralInfo({
             <option value="">بدون والد (دسته‌بندی اصلی)</option>
 
             {activeParents.map((category) => (
-              <option key={category.id} value={String(category.id)}>
+              <option
+                key={category.id}
+                value={String(category.id)}
+                disabled={!category.active}
+              >
                 {category.name}
+                {!category.active ? " (غیرفعال)" : ""}
               </option>
             ))}
           </select>
@@ -109,7 +114,7 @@ export default function CategoryGeneralInfo({
           <p className="mt-2 text-xs text-gray-400">
             {loadingParents
               ? "در حال دریافت دسته‌بندی‌ها..."
-              : "برای ساخت زیردسته، دسته‌بندی والد را انتخاب کن."}
+              : "برای ساخت زیردسته، دسته‌بندی والد را انتخاب کن. والد غیرفعال قابل انتخاب نیست."}
           </p>
         </div>
       </div>

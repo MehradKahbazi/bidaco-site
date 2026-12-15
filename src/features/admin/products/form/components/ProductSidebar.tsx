@@ -7,6 +7,8 @@ import type {
 
 type ProductSidebarProps = {
   values: FormValues;
+  categories: Category[];
+  brands: Brand[];
   activeCategories: Category[];
   activeBrands: Brand[];
   updateField: <K extends keyof FormValues>(
@@ -25,17 +27,33 @@ const labelClass = "mb-2 block text-sm font-medium text-gray-700";
 /**
  * Renders publication, category, brand and secondary save controls.
  *
+ * Previously assigned inactive categories and brands remain visible
+ * so administrators can remove or replace those assignments.
+ *
  * @param props - Product metadata and form state.
  * @returns Product sidebar.
  */
 export default function ProductSidebar({
   values,
+  categories,
+  brands,
   activeCategories,
   activeBrands,
   updateField,
   saving,
   uploading,
 }: ProductSidebarProps) {
+  const visibleCategories = categories.filter(
+    (category) =>
+      category.active ||
+      values.primaryCategoryId === String(category.id) ||
+      values.categoryIds.includes(String(category.id)),
+  );
+
+  const visibleBrands = brands.filter(
+    (brand) => brand.active || values.brandId === String(brand.id),
+  );
+
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border border-[#eae9e3] bg-white p-5 sm:p-6">
@@ -97,48 +115,79 @@ export default function ProductSidebar({
             >
               <option value="">بدون دسته‌بندی اصلی</option>
 
-              {activeCategories.map((category) => (
-                <option key={category.id} value={category.id}>
+              {visibleCategories.map((category) => (
+                <option
+                  key={category.id}
+                  value={String(category.id)}
+                  disabled={!category.active}
+                >
                   {category.name}
+                  {!category.active ? " (غیرفعال)" : ""}
                 </option>
               ))}
             </select>
+
+            {values.primaryCategoryId &&
+              categories.some(
+                (category) =>
+                  String(category.id) === values.primaryCategoryId &&
+                  !category.active,
+              ) && (
+                <p className="mt-2 text-xs leading-6 text-amber-600">
+                  دسته‌بندی اصلی فعلی غیرفعال است. برای ذخیره محصول، آن را حذف
+                  یا با یک دسته‌بندی فعال جایگزین کن.
+                </p>
+              )}
           </div>
 
           <div>
             <label className={labelClass}>دسته‌بندی‌های مرتبط</label>
 
             <div className="max-h-56 space-y-2 overflow-y-auto rounded-xl border border-[#eae9e3] p-3">
-              {activeCategories.length === 0 ? (
+              {visibleCategories.length === 0 ? (
                 <p className="text-xs text-gray-400">
                   دسته‌بندی فعالی وجود ندارد.
                 </p>
               ) : (
-                activeCategories.map((category) => (
-                  <label
-                    key={category.id}
-                    className="flex items-center gap-2 text-sm text-gray-600"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={values.categoryIds.includes(String(category.id))}
-                      onChange={(event) => {
-                        const selected = new Set(values.categoryIds);
+                visibleCategories.map((category) => {
+                  const selected = values.categoryIds.includes(
+                    String(category.id),
+                  );
 
-                        if (event.target.checked) {
-                          selected.add(String(category.id));
-                        } else {
-                          selected.delete(String(category.id));
-                        }
+                  return (
+                    <label
+                      key={category.id}
+                      className="flex items-center gap-2 text-sm text-gray-600"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        disabled={!category.active && !selected}
+                        onChange={(event) => {
+                          const selectedIds = new Set(values.categoryIds);
 
-                        updateField("categoryIds", [...selected]);
-                      }}
-                      className="accent-[#123f35]"
-                    />
+                          if (event.target.checked) {
+                            selectedIds.add(String(category.id));
+                          } else {
+                            selectedIds.delete(String(category.id));
+                          }
 
-                    {category.name}
-                  </label>
-                ))
+                          updateField("categoryIds", [...selectedIds]);
+                        }}
+                        className="accent-[#123f35]"
+                      />
+
+                      <span>
+                        {category.name}
+                        {!category.active ? (
+                          <span className="mr-1 text-xs text-amber-600">
+                            (غیرفعال)
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+                  );
+                })
               )}
             </div>
           </div>
@@ -156,9 +205,14 @@ export default function ProductSidebar({
             >
               <option value="">بدون برند</option>
 
-              {activeBrands.map((brand) => (
-                <option key={brand.id} value={brand.id}>
+              {visibleBrands.map((brand) => (
+                <option
+                  key={brand.id}
+                  value={String(brand.id)}
+                  disabled={!brand.active}
+                >
                   {brand.name}
+                  {!brand.active ? " (غیرفعال)" : ""}
                 </option>
               ))}
             </select>

@@ -91,7 +91,11 @@ export function buildCategoryPayload(values: CategoryFormValues) {
 }
 
 /**
- * Returns categories that can safely be selected as a parent.
+ * Returns categories that can be displayed in the parent selector.
+ *
+ * Inactive categories are included so an existing inactive parent
+ * remains visible and can be replaced. The UI must disable inactive
+ * options to prevent assigning them to another category.
  *
  * The current category and all of its descendants are excluded
  * to prevent circular parent-child relationships.
@@ -105,7 +109,7 @@ export function getSelectableParents(
   currentCategoryId?: number,
 ): AdminCategoryApi[] {
   if (!currentCategoryId) {
-    return categories.filter((category) => category.active);
+    return categories;
   }
 
   const excludedIds = new Set<number>([currentCategoryId]);
@@ -127,7 +131,5 @@ export function getSelectableParents(
     }
   }
 
-  return categories.filter(
-    (category) => category.active && !excludedIds.has(category.id),
-  );
+  return categories.filter((category) => !excludedIds.has(category.id));
 }

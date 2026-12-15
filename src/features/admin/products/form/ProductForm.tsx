@@ -28,6 +28,8 @@ import ProductFormFeedback from "./components/ProductFormFeedback";
 export default function ProductForm({ productId }: ProductFormProps) {
   const {
     values,
+    categories,
+    brands,
     activeCategories,
     activeBrands,
     activeWarehouses,
@@ -119,6 +121,8 @@ export default function ProductForm({ productId }: ProductFormProps) {
 
         <ProductSidebar
           values={values}
+          categories={categories}
+          brands={brands}
           activeCategories={activeCategories}
           activeBrands={activeBrands}
           updateField={updateField}
