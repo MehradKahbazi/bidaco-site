@@ -25,10 +25,10 @@ const inputClass =
 const labelClass = "mb-2 block text-sm font-medium text-gray-700";
 
 /**
- * Renders publication, category, brand and secondary save controls.
+ * Renders publication, category, brand and save controls.
  *
- * Previously assigned inactive categories and brands remain visible
- * so administrators can remove or replace those assignments.
+ * Inactive existing relations remain visible during editing so
+ * administrators can explicitly remove or replace them.
  *
  * @param props - Product metadata and form state.
  * @returns Product sidebar.
@@ -37,8 +37,6 @@ export default function ProductSidebar({
   values,
   categories,
   brands,
-  activeCategories,
-  activeBrands,
   updateField,
   saving,
   uploading,
@@ -52,6 +50,17 @@ export default function ProductSidebar({
 
   const visibleBrands = brands.filter(
     (brand) => brand.active || values.brandId === String(brand.id),
+  );
+
+  const inactiveCategories = visibleCategories.filter(
+    (category) =>
+      !category.active &&
+      (values.primaryCategoryId === String(category.id) ||
+        values.categoryIds.includes(String(category.id))),
+  );
+
+  const inactiveBrand = visibleBrands.find(
+    (brand) => !brand.active && values.brandId === String(brand.id),
   );
 
   return (
@@ -126,18 +135,6 @@ export default function ProductSidebar({
                 </option>
               ))}
             </select>
-
-            {values.primaryCategoryId &&
-              categories.some(
-                (category) =>
-                  String(category.id) === values.primaryCategoryId &&
-                  !category.active,
-              ) && (
-                <p className="mt-2 text-xs leading-6 text-amber-600">
-                  دسته‌بندی اصلی فعلی غیرفعال است. برای ذخیره محصول، آن را حذف
-                  یا با یک دسته‌بندی فعال جایگزین کن.
-                </p>
-              )}
           </div>
 
           <div>
@@ -217,6 +214,25 @@ export default function ProductSidebar({
               ))}
             </select>
           </div>
+
+          {inactiveCategories.length > 0 || inactiveBrand ? (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-7 text-amber-800">
+              <p className="font-semibold">
+                برخی ارتباطات این محصول غیرفعال هستند.
+              </p>
+              {inactiveCategories.length > 0 && (
+                <p>
+                  دسته‌بندی‌های غیرفعال:{" "}
+                  {inactiveCategories
+                    .map((category) => category.name)
+                    .join("، ")}
+                </p>
+              )}
+              {inactiveBrand && <p>برند غیرفعال: {inactiveBrand.name}</p>}
+              برای ذخیره محصول باید ارتباط‌های غیرفعال را حذف یا با موارد فعال
+              جایگزین کنید.
+            </div>
+          ) : null}
         </div>
       </section>
 
