@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { proxyAuthenticatedUserRequest } from "@/lib/api/auth-bff";
+import {
+  isSameOriginRequest,
+  proxyAuthenticatedUserRequest,
+} from "@/lib/api/auth-bff";
 
 /**
  * Backend routes corresponding to the catalog resources exposed by the BFF.
@@ -87,6 +90,21 @@ function getBackendPath(path: string[]): string {
 }
 
 /**
+ * Creates a response for requests that do not originate from this application.
+ *
+ * @returns A forbidden response.
+ */
+function forbiddenResponse(): NextResponse {
+  return NextResponse.json(
+    {
+      success: false,
+      message: "درخواست نامعتبر است",
+    },
+    { status: 403 },
+  );
+}
+
+/**
  * Proxies an allowed catalog GET request to the backend.
  *
  * @param request - Incoming storefront request.
@@ -118,7 +136,9 @@ export async function GET(
 }
 
 /**
- * Proxies an allowed catalog POST request to the backend.
+ * Proxies allowed catalog POST requests to the backend.
+ *
+ * POST is supported for creating attributes and selectable values.
  *
  * @param request - Incoming storefront request.
  * @param context - Dynamic resource path.
@@ -128,6 +148,10 @@ export async function POST(
   request: NextRequest,
   context: CatalogRouteContext,
 ): Promise<NextResponse> {
+  if (!isSameOriginRequest(request)) {
+    return forbiddenResponse();
+  }
+
   const { path } = await context.params;
 
   const isAttributeCreation = path.length === 1 && path[0] === "attributes";
@@ -167,6 +191,10 @@ export async function PATCH(
   request: NextRequest,
   context: CatalogRouteContext,
 ): Promise<NextResponse> {
+  if (!isSameOriginRequest(request)) {
+    return forbiddenResponse();
+  }
+
   const { path } = await context.params;
 
   const isAttributeUpdate =
@@ -205,6 +233,10 @@ export async function DELETE(
   request: NextRequest,
   context: CatalogRouteContext,
 ): Promise<NextResponse> {
+  if (!isSameOriginRequest(request)) {
+    return forbiddenResponse();
+  }
+
   const { path } = await context.params;
 
   const isAttributeDeletion =
