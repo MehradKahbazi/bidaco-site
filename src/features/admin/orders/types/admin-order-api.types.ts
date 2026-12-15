@@ -36,7 +36,7 @@ export interface AdminOrderApiCustomer {
  */
 export interface AdminOrderApiLineItem {
   id: number;
-  productId: number;
+  productId: number | null;
   variantId: number | null;
   productName: string;
   sku: string;
@@ -82,6 +82,9 @@ export interface AdminOrderApiShipment {
 
 /**
  * Administrative order returned by the backend.
+ *
+ * Shipment records are included in the order details endpoint,
+ * but are intentionally omitted from the paginated listing endpoint.
  */
 export interface AdminOrderApi {
   id: number;
@@ -101,7 +104,7 @@ export interface AdminOrderApi {
   user: AdminOrderApiCustomer;
   items: AdminOrderApiLineItem[];
   shippingAddress: AdminOrderApiShippingAddress | null;
-  shipments: AdminOrderApiShipment[];
+  shipments?: AdminOrderApiShipment[];
 }
 
 /**

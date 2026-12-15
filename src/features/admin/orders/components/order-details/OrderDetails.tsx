@@ -195,7 +195,7 @@ export default function OrderDetails({ orderId }: OrderDetailsProps) {
 
           <OrderShippingSection
             shippingAddress={order.shippingAddress}
-            shipments={order.shipments}
+            shipments={order.shipments ?? []}
           />
 
           <OrderTimelineSection order={order} />
