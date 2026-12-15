@@ -93,9 +93,9 @@ export function buildCategoryPayload(values: CategoryFormValues) {
 /**
  * Returns categories that can be displayed in the parent selector.
  *
- * Inactive categories are included so an existing inactive parent
- * remains visible and can be replaced. The UI must disable inactive
- * options to prevent assigning them to another category.
+ * Only active categories are selectable. When editing a category,
+ * its existing inactive parent remains visible so the administrator
+ * can replace it without losing the current relationship context.
  *
  * The current category and all of its descendants are excluded
  * to prevent circular parent-child relationships.
@@ -108,28 +108,38 @@ export function getSelectableParents(
   categories: AdminCategoryApi[],
   currentCategoryId?: number,
 ): AdminCategoryApi[] {
-  if (!currentCategoryId) {
-    return categories;
-  }
+  const currentCategory = currentCategoryId
+    ? categories.find((category) => category.id === currentCategoryId)
+    : undefined;
 
-  const excludedIds = new Set<number>([currentCategoryId]);
+  const existingParentId = currentCategory?.parentId ?? null;
 
-  let hasNewDescendant = true;
+  const excludedIds = new Set<number>();
 
-  while (hasNewDescendant) {
-    hasNewDescendant = false;
+  if (currentCategoryId) {
+    excludedIds.add(currentCategoryId);
 
-    for (const category of categories) {
-      if (
-        category.parentId !== null &&
-        excludedIds.has(category.parentId) &&
-        !excludedIds.has(category.id)
-      ) {
-        excludedIds.add(category.id);
-        hasNewDescendant = true;
+    let hasNewDescendant = true;
+
+    while (hasNewDescendant) {
+      hasNewDescendant = false;
+
+      for (const category of categories) {
+        if (
+          category.parentId !== null &&
+          excludedIds.has(category.parentId) &&
+          !excludedIds.has(category.id)
+        ) {
+          excludedIds.add(category.id);
+          hasNewDescendant = true;
+        }
       }
     }
   }
 
-  return categories.filter((category) => !excludedIds.has(category.id));
+  return categories.filter(
+    (category) =>
+      !excludedIds.has(category.id) &&
+      (category.active || category.id === existingParentId),
+  );
 }
