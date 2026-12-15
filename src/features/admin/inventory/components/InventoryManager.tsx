@@ -17,6 +17,7 @@ import type {
 
 import InventoryAdjustmentDialog from "./inventory-manager/InventoryAdjustmentDialog";
 import InventoryMovementsSection from "./inventory-manager/InventoryMovementsSection";
+import InventoryReconciliationSection from "./inventory-manager/InventoryReconciliationSection";
 import InventoryStats from "./inventory-manager/InventoryStats";
 import InventoryStocksSection from "./inventory-manager/InventoryStocksSection";
 
@@ -30,8 +31,8 @@ import type {
 /**
  * Inventory management page.
  *
- * Coordinates server queries, filters, pagination and stock mutations.
- * Presentation details are delegated to smaller components.
+ * Coordinates inventory queries, filters, pagination and stock mutations.
+ * Delegates inventory presentation and reconciliation to dedicated components.
  */
 export default function InventoryManager() {
   const [search, setSearch] = useState("");
@@ -104,6 +105,9 @@ export default function InventoryManager() {
 
   /**
    * Opens the adjustment dialog for a selected stock record.
+   *
+   * @param stock The inventory stock record to adjust.
+   * @param mode The type of manual inventory movement.
    */
   function openAdjustment(stock: InventoryStock, mode: AdjustmentMode) {
     setSelectedStock(stock);
@@ -127,6 +131,7 @@ export default function InventoryManager() {
    * Submits a manual inventory movement.
    *
    * @param data Form data submitted from the adjustment dialog.
+   * @returns A promise that resolves when the movement is submitted.
    */
   async function handleAdjustment(data: InventoryAdjustmentFormData) {
     if (!selectedStock) {
@@ -294,6 +299,12 @@ export default function InventoryManager() {
         }}
         onResetFilters={resetMovementFilters}
         onPageChange={setMovementPage}
+      />
+
+      <InventoryReconciliationSection
+        warehouses={warehouses}
+        warehousesLoading={warehousesResult.isLoading}
+        warehousesError={warehouseError}
       />
 
       {selectedStock && (
