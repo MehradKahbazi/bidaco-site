@@ -14,7 +14,7 @@ const inputClass =
   "w-full rounded-xl border border-[#eae9e3] bg-white px-3 py-3 text-sm outline-none transition focus:border-[#78936e]";
 
 /**
- * Renders coupon code and discount calculation fields.
+ * Renders coupon code, applicability and discount calculation fields.
  *
  * @param props - Current form values and field updater.
  * @returns Coupon details section.
@@ -33,7 +33,6 @@ export default function DiscountDetailsSection({
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <label className="block space-y-2">
           <span className="text-sm font-medium text-gray-600">کد تخفیف</span>
-
           <input
             value={values.code}
             onChange={(event) =>
@@ -48,7 +47,6 @@ export default function DiscountDetailsSection({
 
         <label className="block space-y-2">
           <span className="text-sm font-medium text-gray-600">نوع تخفیف</span>
-
           <select
             value={values.type}
             onChange={(event) =>
@@ -63,9 +61,28 @@ export default function DiscountDetailsSection({
 
         <label className="block space-y-2">
           <span className="text-sm font-medium text-gray-600">
+            نوع خرید مجاز
+          </span>
+          <select
+            value={values.applicability}
+            onChange={(event) =>
+              onChange(
+                "applicability",
+                event.target.value as DiscountFormValues["applicability"],
+              )
+            }
+            className={inputClass}
+          >
+            <option value="RETAIL">فقط خرید عادی</option>
+            <option value="BULK">فقط خرید عمده</option>
+            <option value="BOTH">خرید عادی و عمده</option>
+          </select>
+        </label>
+
+        <label className="block space-y-2">
+          <span className="text-sm font-medium text-gray-600">
             {values.type === "PERCENTAGE" ? "درصد تخفیف" : "مبلغ تخفیف (تومان)"}
           </span>
-
           <input
             type="number"
             min="1"
@@ -82,7 +99,6 @@ export default function DiscountDetailsSection({
           <span className="text-sm font-medium text-gray-600">
             حداقل مبلغ سفارش (تومان)
           </span>
-
           <input
             type="number"
             min="0"
@@ -98,7 +114,6 @@ export default function DiscountDetailsSection({
             <span className="text-sm font-medium text-gray-600">
               سقف مبلغ تخفیف (تومان)
             </span>
-
             <input
               type="number"
               min="1"
@@ -113,6 +128,11 @@ export default function DiscountDetailsSection({
           </label>
         )}
       </div>
+
+      <p className="mt-4 text-xs leading-6 text-gray-400">
+        حداقل مبلغ سفارش بر اساس مجموع ارزش کالاهای کل Checkout محاسبه می‌شود؛
+        اما تخفیف فقط روی نوع خرید مجاز اعمال خواهد شد.
+      </p>
     </section>
   );
 }

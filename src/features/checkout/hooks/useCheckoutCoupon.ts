@@ -18,35 +18,16 @@ import type {
   CheckoutSession,
 } from "@/features/checkout/types/checkout-session.types";
 
-/**
- * Properties required to manage checkout coupon validation.
- */
 interface UseCheckoutCouponProps {
-  /** Current checkout session. */
   session: CheckoutSession;
-
-  /** Reference to the latest checkout session. */
   sessionRef: MutableRefObject<CheckoutSession>;
-
-  /** Selected checkout purchase mode. */
   purchaseMode: CheckoutPurchaseMode;
-
-  /** Whether the checkout contains online-eligible items. */
   hasOnlineItems: boolean;
-
-  /** Stable signature of the current online cart contents. */
+  hasBulkItems: boolean;
   cartSignature: string;
-
-  /** Whether checkout session restoration is in progress. */
   isRestoring: boolean;
-
-  /** Whether cart data is still loading. */
   isCartLoading: boolean;
-
-  /** Persists an updated checkout session. */
   commitSession: (session: CheckoutSession) => void;
-
-  /** Updates the shared checkout error state. */
   setError: (error: string | null) => void;
 }
 
@@ -58,6 +39,7 @@ interface UseCheckoutCouponProps {
  */
 function hasStartedSubmission(session: CheckoutSession): boolean {
   return Boolean(
+    session.checkoutIdempotencyKey ||
     session.orderIdempotencyKey ||
     session.bulkRequestIdempotencyKey ||
     session.submission,
@@ -65,7 +47,7 @@ function hasStartedSubmission(session: CheckoutSession): boolean {
 }
 
 /**
- * Manages checkout coupon application and validation.
+ * Manages coupon application and validation for the complete checkout.
  *
  * @param props - Coupon management dependencies.
  * @returns Coupon state and actions.
@@ -75,6 +57,7 @@ export function useCheckoutCoupon({
   sessionRef,
   purchaseMode,
   hasOnlineItems,
+  hasBulkItems,
   cartSignature,
   isRestoring,
   isCartLoading,
@@ -82,25 +65,19 @@ export function useCheckoutCoupon({
   setError,
 }: UseCheckoutCouponProps) {
   const [preview, setPreview] = useState<CheckoutCouponPreview | null>(null);
-
   const [validatedCartSignature, setValidatedCartSignature] = useState<
     string | null
   >(null);
-
   const [isManuallyValidating, setIsManuallyValidating] = useState(false);
 
   const validationRequestRef = useRef(0);
 
-  /**
-   * Determines whether coupon operations are currently allowed.
-   */
-  const canUseCoupon =
-    purchaseMode === "SPLIT" &&
-    hasOnlineItems &&
-    !hasStartedSubmission(session);
+  const hasEligibleItems = hasOnlineItems || hasBulkItems;
+
+  const canUseCoupon = hasEligibleItems && !hasStartedSubmission(session);
 
   /**
-   * Applies and validates a coupon entered by the customer.
+   * Applies and validates a coupon for the selected purchase mode.
    *
    * @param code - Coupon code entered by the customer.
    * @returns Resolves when validation finishes.
@@ -114,8 +91,8 @@ export function useCheckoutCoupon({
         return;
       }
 
-      if (purchaseMode !== "SPLIT" || !hasOnlineItems) {
-        setError("کد تخفیف فقط برای سفارش آنلاین قابل استفاده است.");
+      if (!hasOnlineItems && !hasBulkItems) {
+        setError("سبد خرید خالی است.");
         return;
       }
 
@@ -130,7 +107,10 @@ export function useCheckoutCoupon({
       setError(null);
 
       try {
-        const result = await validateCheckoutCoupon(normalizedCode);
+        const result = await validateCheckoutCoupon(
+          normalizedCode,
+          purchaseMode,
+        );
 
         if (requestId !== validationRequestRef.current) {
           return;
@@ -169,6 +149,7 @@ export function useCheckoutCoupon({
     [
       cartSignature,
       commitSession,
+      hasBulkItems,
       hasOnlineItems,
       purchaseMode,
       sessionRef,
@@ -200,10 +181,10 @@ export function useCheckoutCoupon({
   }, [commitSession, sessionRef, setError]);
 
   /**
-   * Revalidates the stored coupon when the online cart changes.
+   * Revalidates the stored coupon when the cart or purchase mode changes.
    *
-   * State updates are performed only inside asynchronous callbacks,
-   * not synchronously inside the effect body.
+   * State updates are handled in asynchronous callbacks to avoid
+   * synchronous state updates inside the effect body.
    */
   useEffect(() => {
     const couponCode = session.couponCode;
@@ -219,8 +200,10 @@ export function useCheckoutCoupon({
     if (!canUseCoupon) {
       validationRequestRef.current += 1;
 
+      const currentSession = sessionRef.current;
+
       commitSession({
-        ...sessionRef.current,
+        ...currentSession,
         couponCode: null,
       });
 
@@ -234,7 +217,7 @@ export function useCheckoutCoupon({
     const requestId = ++validationRequestRef.current;
     let isActive = true;
 
-    void validateCheckoutCoupon(couponCode)
+    void validateCheckoutCoupon(couponCode, purchaseMode)
       .then((result) => {
         if (!isActive || requestId !== validationRequestRef.current) {
           return;
@@ -282,11 +265,9 @@ export function useCheckoutCoupon({
     sessionRef,
     setError,
     validatedCartSignature,
+    purchaseMode,
   ]);
 
-  /**
-   * Exposes the preview only when it belongs to the current cart.
-   */
   const currentPreview =
     canUseCoupon && validatedCartSignature === cartSignature ? preview : null;
 

@@ -24,48 +24,26 @@ import type {
   CheckoutSubmission,
 } from "@/features/checkout/types/checkout-session.types";
 
-/**
- * Properties required to submit checkout operations.
- */
 interface UseCheckoutSubmissionProps {
-  /** Current cart items. */
   cartItems: CartItem[];
-
-  /** Available customer addresses. */
   addresses: UserAddress[];
-
-  /** Available shipping methods. */
   shippingMethods: CheckoutShippingMethod[];
-
-  /** Latest checkout session reference. */
   sessionRef: React.MutableRefObject<CheckoutSession>;
-
-  /** Persists a new checkout session. */
   commitSession: (session: CheckoutSession) => void;
-
-  /** Invalidates the customer's cart query. */
   refreshCart: () => Promise<void>;
-
-  /** Whether checkout session restoration is still in progress. */
   isRestoring: boolean;
-
-  /** Updates the shared checkout error state. */
   setError: (error: string | null) => void;
 }
 
 /**
- * Determines whether a checkout submission has already been initialized.
+ * Determines whether checkout submission has already been initialized.
  *
  * @param session - Current checkout session.
  * @returns True when an idempotency key or submission snapshot exists.
- *
- * @remarks
- * Once submission starts, delivery information is immutable.
- * The backend is responsible for validating persisted identifiers
- * during retries, including when frontend queries are unavailable.
  */
 function hasStartedSubmission(session: CheckoutSession): boolean {
   return Boolean(
+    session.checkoutIdempotencyKey ||
     session.orderIdempotencyKey ||
     session.bulkRequestIdempotencyKey ||
     session.submission,
@@ -79,12 +57,11 @@ function hasStartedSubmission(session: CheckoutSession): boolean {
  * @returns Submission state and the submit action.
  *
  * @remarks
- * Successful operations are persisted independently. A retry therefore
- * continues from the first incomplete operation without recreating
- * successfully completed orders or bulk requests.
+ * All operations belonging to one checkout share checkoutIdempotencyKey.
+ * Each operation also retains its own idempotency key.
  *
- * Both checkout modes require a saved delivery address and an active
- * shipping method. ALL_BULK never creates an online order or payment.
+ * Successful operations are persisted independently. A retry continues
+ * from the first incomplete operation without duplicating completed work.
  */
 export function useCheckoutSubmission({
   cartItems,
@@ -97,15 +74,8 @@ export function useCheckoutSubmission({
   setError,
 }: UseCheckoutSubmissionProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  /**
-   * Prevents multiple submissions before React applies the state update.
-   */
   const isSubmittingRef = useRef(false);
 
-  /**
-   * Submits the online order and/or bulk request, then processes online payment.
-   */
   const submitCheckout = useCallback(async () => {
     if (isSubmittingRef.current || isRestoring) {
       return;
@@ -119,10 +89,6 @@ export function useCheckoutSubmission({
       currentSession.cartSnapshot ??
       cartItems;
 
-    /**
-     * ALL_BULK sends every cart line to the bulk request.
-     * SPLIT separates online-eligible and bulk-eligible cart lines.
-     */
     const groups =
       currentSession.purchaseMode === "ALL_BULK"
         ? {
@@ -141,9 +107,6 @@ export function useCheckoutSubmission({
       return;
     }
 
-    /**
-     * Delivery identifiers must always exist in the persisted session.
-     */
     if (!currentSession.selectedAddressId) {
       setError("Please select a delivery address.");
       return;
@@ -154,13 +117,6 @@ export function useCheckoutSubmission({
       return;
     }
 
-    /**
-     * Before submission starts, validate selections against loaded data.
-     *
-     * During recovery, do not block retries because address or shipping
-     * queries failed. The backend validates new operations and recognizes
-     * previously completed operations through their idempotency keys.
-     */
     if (!submissionStarted) {
       const addressExists = addresses.some(
         (address) => address.id === currentSession.selectedAddressId,
@@ -186,8 +142,10 @@ export function useCheckoutSubmission({
     setError(null);
 
     try {
-      let orderIdempotencyKey = currentSession.orderIdempotencyKey;
+      const checkoutIdempotencyKey =
+        currentSession.checkoutIdempotencyKey ?? createIdempotencyKey();
 
+      let orderIdempotencyKey = currentSession.orderIdempotencyKey;
       let bulkRequestIdempotencyKey = currentSession.bulkRequestIdempotencyKey;
 
       if (groups.onlineItems.length > 0 && !orderIdempotencyKey) {
@@ -207,27 +165,22 @@ export function useCheckoutSubmission({
         cartSnapshot,
       };
 
-      /**
-       * Persists idempotency keys and the original cart before API requests.
-       */
       commitSession({
         ...currentSession,
+        checkoutIdempotencyKey,
         cartSnapshot,
         orderIdempotencyKey,
         bulkRequestIdempotencyKey,
         submission,
       });
 
-      /**
-       * Creates the online order only when it has not already been created.
-       * This operation is skipped completely in ALL_BULK mode.
-       */
       if (groups.onlineItems.length > 0 && !submission.order) {
         const cartFingerprint = await createCheckoutCartFingerprint(
           groups.onlineItems,
         );
 
         const order = await createCheckoutOrder({
+          checkoutIdempotencyKey,
           idempotencyKey: orderIdempotencyKey!,
           cartFingerprint,
           addressId: currentSession.selectedAddressId,
@@ -249,21 +202,17 @@ export function useCheckoutSubmission({
         await refreshCart();
       }
 
-      /**
-       * Creates the bulk request only when it has not already been created.
-       *
-       * The original cart snapshot is used because online order creation
-       * may already have removed online-eligible items from the live cart.
-       */
       if (groups.bulkItems.length > 0 && !submission.bulkRequest) {
         const bulkRequest = await createCheckoutBulkRequest({
           purchaseMode: currentSession.purchaseMode,
+          checkoutIdempotencyKey,
           addressId: currentSession.selectedAddressId,
           shippingMethodId: currentSession.selectedShippingMethodId,
           items: groups.bulkItems.map((item) => ({
             variantId: item.variant.id,
             quantity: item.quantity,
           })),
+          couponCode: currentSession.couponCode ?? undefined,
           customerNote: currentSession.customerNote || undefined,
           idempotencyKey: bulkRequestIdempotencyKey!,
         });
@@ -281,12 +230,6 @@ export function useCheckoutSubmission({
         await refreshCart();
       }
 
-      /**
-       * Processes online payment only when an online order exists.
-       *
-       * The backend safely handles retries after an already successful
-       * payment without creating another payment record.
-       */
       if (submission.order && !submission.paymentCompleted) {
         await processCheckoutTestPayment(submission.order.id);
 
@@ -319,7 +262,6 @@ export function useCheckoutSubmission({
       }
 
       setError(getCheckoutErrorMessage(submitError));
-
       throw submitError;
     } finally {
       isSubmittingRef.current = false;

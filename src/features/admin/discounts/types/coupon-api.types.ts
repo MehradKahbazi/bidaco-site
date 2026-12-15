@@ -4,6 +4,11 @@
 export type CouponType = "PERCENTAGE" | "FIXED";
 
 /**
+ * Purchase types eligible for a coupon.
+ */
+export type CouponApplicability = "RETAIL" | "BULK" | "BOTH";
+
+/**
  * Product assignment returned by the administrative coupon API.
  */
 export interface CouponProductAssignment {
@@ -34,6 +39,7 @@ export interface AdminCoupon {
   id: number;
   code: string;
   type: CouponType;
+  applicability: CouponApplicability;
   value: string;
   minOrderAmount: string | null;
   maxDiscountAmount: string | null;
@@ -84,6 +90,7 @@ export interface AdminCouponListParams {
 export interface CreateAdminCouponPayload {
   code: string;
   type: CouponType;
+  applicability: CouponApplicability;
   value: string;
   minOrderAmount?: string | null;
   maxDiscountAmount?: string | null;

@@ -42,6 +42,11 @@ export interface CheckoutCouponPreview {
 
   /** Online subtotal after applying the coupon, excluding shipping. */
   subtotalAfterDiscount: string;
+  /** Discount allocated to online-eligible items. */
+  retailDiscountAmount: string;
+
+  /** Discount allocated to bulk-request items. */
+  bulkDiscountAmount: string;
 }
 
 /**
@@ -65,6 +70,9 @@ export interface CreateCheckoutOrderPayload {
 
   /** Optional note submitted with the order. */
   customerNote?: string;
+
+  /** Shared identifier for the complete checkout. */
+  checkoutIdempotencyKey: string;
 }
 
 /**
@@ -157,6 +165,12 @@ export interface CreateCheckoutBulkRequestPayload {
 
   /** Idempotency key identifying this logical request. */
   idempotencyKey: string;
+
+  /** Shared identifier for the complete checkout. */
+  checkoutIdempotencyKey: string;
+
+  /** Optional validated coupon code. */
+  couponCode?: string;
 }
 
 /**
@@ -179,24 +193,25 @@ export async function getCheckoutShippingMethods(): Promise<
 }
 
 /**
- * Validates a coupon against the authenticated customer's online cart.
+ * Validates a coupon against the authenticated customer's complete checkout.
  *
  * @param code - Coupon code entered by the customer.
- * @returns Backend-calculated coupon preview.
+ * @param purchaseMode - Selected checkout purchase mode.
+ * @returns Backend-calculated coupon preview with retail and bulk allocations.
  * @throws Error When the coupon is invalid or cannot be applied.
- *
- * @remarks
- * The backend calculates the discount and does not reserve coupon usage
- * during preview validation.
  */
 export async function validateCheckoutCoupon(
   code: string,
+  purchaseMode: "SPLIT" | "ALL_BULK",
 ): Promise<CheckoutCouponPreview> {
   const response = await clientApi<ApiResponse<CheckoutCouponPreview>>(
     "/discounts/validate",
     {
       method: "POST",
-      body: JSON.stringify({ code }),
+      body: JSON.stringify({
+        code,
+        purchaseMode,
+      }),
     },
   );
 

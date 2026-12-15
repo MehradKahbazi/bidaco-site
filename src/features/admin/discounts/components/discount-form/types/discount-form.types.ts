@@ -1,5 +1,6 @@
 import type {
   AdminCoupon,
+  CouponApplicability,
   CouponType,
   CreateAdminCouponPayload,
 } from "../../../types/coupon-api.types";
@@ -9,6 +10,7 @@ export type DiscountFormMode = "create" | "edit";
 export type DiscountFormValues = {
   code: string;
   type: CouponType;
+  applicability: CouponApplicability;
   value: string;
   minOrderAmount: string;
   maxDiscountAmount: string;

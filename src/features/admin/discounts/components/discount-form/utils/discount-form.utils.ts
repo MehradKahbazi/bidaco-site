@@ -18,6 +18,7 @@ export function createDiscountFormValues(
     return {
       code: "",
       type: "PERCENTAGE",
+      applicability: "BOTH",
       value: "",
       minOrderAmount: "0",
       maxDiscountAmount: "",
@@ -34,6 +35,7 @@ export function createDiscountFormValues(
   return {
     code: coupon.code,
     type: coupon.type,
+    applicability: coupon.applicability ?? "BOTH",
     value: String(coupon.value),
     minOrderAmount: coupon.minOrderAmount ?? "0",
     maxDiscountAmount: coupon.maxDiscountAmount ?? "",
@@ -84,6 +86,7 @@ export function toDiscountFormPayload(
   return {
     code: values.code.trim().toUpperCase(),
     type: values.type,
+    applicability: values.applicability,
     value: values.value.trim(),
     minOrderAmount: values.minOrderAmount.trim() || "0",
     maxDiscountAmount:
@@ -124,6 +127,10 @@ export function validateDiscountForm(
 
   if (!/^[A-Z0-9_-]+$/.test(code)) {
     return "کد تخفیف فقط می‌تواند شامل حروف انگلیسی، عدد، خط تیره و زیرخط باشد.";
+  }
+
+  if (!["RETAIL", "BULK", "BOTH"].includes(values.applicability)) {
+    return "نوع خرید مجاز برای کوپن معتبر نیست.";
   }
 
   if (

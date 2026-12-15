@@ -57,6 +57,17 @@ export default function DiscountsMobileList({
             />
 
             <DiscountInfoItem
+              label="نوع خرید مجاز"
+              value={
+                coupon.applicability === "RETAIL"
+                  ? "خرید عادی"
+                  : coupon.applicability === "BULK"
+                    ? "خرید عمده"
+                    : "هر دو نوع"
+              }
+            />
+
+            <DiscountInfoItem
               label="حداقل سفارش"
               value={formatCouponPrice(coupon.minOrderAmount)}
             />

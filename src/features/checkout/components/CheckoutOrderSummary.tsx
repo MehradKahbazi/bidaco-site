@@ -13,31 +13,14 @@ import type { CheckoutPurchaseMode } from "@/features/checkout/types/checkout-se
  * Props accepted by the checkout order summary.
  */
 type CheckoutOrderSummaryProps = {
-  /** Cart items captured for the current checkout session. */
   items: CartItem[];
-
-  /** Selected shipping method. */
   shippingMethod: CheckoutShippingMethod | null;
-
-  /** Selected checkout purchase mode. */
   purchaseMode: CheckoutPurchaseMode;
-
-  /** Currently applied coupon code. */
   couponCode: string | null;
-
-  /** Backend-calculated coupon preview. */
   couponPreview: CheckoutCouponPreview | null;
-
-  /** Whether coupon validation is currently in progress. */
   isValidatingCoupon: boolean;
-
-  /** Whether coupon interactions are disabled. */
   isCouponDisabled: boolean;
-
-  /** Validates and applies a coupon code. */
   onApplyCoupon: (code: string) => Promise<void>;
-
-  /** Removes the currently applied coupon. */
   onRemoveCoupon: () => void;
 };
 
@@ -76,10 +59,6 @@ function parsePrice(value: string | null | undefined): number | null {
  *
  * @param items - Cart items included in the calculation.
  * @returns Sum of all item totals, or null when a line total is invalid.
- *
- * @remarks
- * The cart API provides totalPrice for each item. Using this value avoids
- * recalculating prices from potentially changed variant prices.
  */
 function calculateSubtotal(items: CartItem[]): number | null {
   let subtotal = 0;
@@ -112,19 +91,15 @@ function getShippingAmount(
 }
 
 /**
- * Displays cart items, purchase groups, and coupon information.
+ * Displays cart items, purchase groups, and coupon allocations.
  *
  * @param props - Checkout order summary properties.
  * @returns Checkout order summary.
  *
  * @remarks
- * In SPLIT mode, cart lines are classified according to each variant's
- * maximum online order quantity.
- *
- * In ALL_BULK mode, all cart lines are displayed as bulk request items.
- *
- * Coupon discounts are calculated by the backend and apply only to
- * online-eligible items. Shipping is added after the coupon discount.
+ * Coupon discount amounts are calculated by the backend.
+ * Retail and bulk allocations are displayed and deducted independently.
+ * Shipping is added only to the online order total.
  */
 export default function CheckoutOrderSummary({
   items,
@@ -139,9 +114,6 @@ export default function CheckoutOrderSummary({
 }: CheckoutOrderSummaryProps) {
   const [couponInput, setCouponInput] = useState(couponCode ?? "");
 
-  /**
-   * Determines which cart lines belong to the online order.
-   */
   const onlineItems =
     purchaseMode === "ALL_BULK"
       ? []
@@ -149,9 +121,6 @@ export default function CheckoutOrderSummary({
           (item) => item.quantity <= item.variant.maxOnlineOrderQuantity,
         );
 
-  /**
-   * Determines which cart lines belong to the bulk request.
-   */
   const bulkItems =
     purchaseMode === "ALL_BULK"
       ? items
@@ -165,23 +134,39 @@ export default function CheckoutOrderSummary({
   const shippingAmount =
     onlineItems.length > 0 ? getShippingAmount(shippingMethod) : 0;
 
-  const discountAmount = couponPreview
+  const retailDiscountAmount = couponPreview
+    ? parsePrice(couponPreview.retailDiscountAmount)
+    : 0;
+
+  const bulkDiscountAmount = couponPreview
+    ? parsePrice(couponPreview.bulkDiscountAmount)
+    : 0;
+
+  const totalDiscountAmount = couponPreview
     ? parsePrice(couponPreview.discountAmount)
     : 0;
 
-  const subtotalAfterDiscount = couponPreview
-    ? parsePrice(couponPreview.subtotalAfterDiscount)
-    : onlineSubtotal;
+  const onlineSubtotalAfterDiscount =
+    onlineSubtotal !== null && retailDiscountAmount !== null
+      ? Math.max(0, onlineSubtotal - retailDiscountAmount)
+      : null;
+
+  const bulkSubtotalAfterDiscount =
+    bulkSubtotal !== null && bulkDiscountAmount !== null
+      ? Math.max(0, bulkSubtotal - bulkDiscountAmount)
+      : null;
 
   const onlineTotal =
-    subtotalAfterDiscount !== null && shippingAmount !== null
-      ? subtotalAfterDiscount + shippingAmount
+    onlineSubtotalAfterDiscount !== null && shippingAmount !== null
+      ? onlineSubtotalAfterDiscount + shippingAmount
       : null;
 
   const cartValue =
     onlineSubtotal !== null && bulkSubtotal !== null
       ? onlineSubtotal + bulkSubtotal
       : null;
+
+  const hasCartItems = items.length > 0;
 
   /**
    * Submits the entered coupon code for backend validation.
@@ -241,7 +226,7 @@ export default function CheckoutOrderSummary({
         })}
       </div>
 
-      {onlineItems.length > 0 && (
+      {hasCartItems && (
         <div className="border-t border-[#eae9e3] p-4">
           <h3 className="mb-3 text-sm font-bold text-[#123f35]">کد تخفیف</h3>
 
@@ -266,12 +251,36 @@ export default function CheckoutOrderSummary({
                 </button>
               </div>
 
-              <div className="mt-3 flex items-center justify-between border-t border-[#dce8d9] pt-3 text-xs">
-                <span className="text-[#526b56]">مبلغ تخفیف</span>
+              <div className="mt-3 space-y-2 border-t border-[#dce8d9] pt-3 text-xs">
+                {onlineItems.length > 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#526b56]">تخفیف سفارش آنلاین</span>
 
-                <span className="font-bold text-[#287344]">
-                  {formatPrice(discountAmount)}
-                </span>
+                    <span className="font-semibold text-[#287344]">
+                      {formatPrice(retailDiscountAmount)}
+                    </span>
+                  </div>
+                )}
+
+                {bulkItems.length > 0 && (
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[#526b56]">تخفیف درخواست عمده</span>
+
+                    <span className="font-semibold text-[#287344]">
+                      {formatPrice(bulkDiscountAmount)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 border-t border-[#dce8d9] pt-2">
+                  <span className="font-medium text-[#526b56]">
+                    مجموع تخفیف
+                  </span>
+
+                  <span className="font-bold text-[#287344]">
+                    {formatPrice(totalDiscountAmount)}
+                  </span>
+                </div>
               </div>
             </div>
           ) : (
@@ -307,9 +316,8 @@ export default function CheckoutOrderSummary({
           )}
 
           {purchaseMode === "ALL_BULK" && (
-            <p className="mt-2 text-xs leading-5 text-[#8a5a18]">
-              کد تخفیف برای سفارش آنلاین است و در حالت خرید عمده کل سبد قابل
-              استفاده نیست.
+            <p className="mt-2 text-xs leading-5 text-[#777970]">
+              در این حالت تمام تخفیف معتبر، روی درخواست خرید عمده اعمال می‌شود.
             </p>
           )}
         </div>
@@ -324,7 +332,29 @@ export default function CheckoutOrderSummary({
           </span>
         </div>
 
-        <div className="flex items-center justify-between gap-3">
+        {couponPreview && onlineItems.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[#287344]">تخفیف سفارش آنلاین</span>
+
+            <span className="font-semibold text-[#287344]">
+              {retailDiscountAmount === null
+                ? "نامشخص"
+                : `− ${formatPrice(retailDiscountAmount)}`}
+            </span>
+          </div>
+        )}
+
+        {onlineItems.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[#777970]">سفارش آنلاین پس از تخفیف</span>
+
+            <span className="font-medium text-[#303b32]">
+              {formatPrice(onlineSubtotalAfterDiscount)}
+            </span>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 border-t border-[#f0efe9] pt-3">
           <span className="text-[#777970]">جمع درخواست عمده</span>
 
           <span className="font-medium text-[#303b32]">
@@ -332,28 +362,38 @@ export default function CheckoutOrderSummary({
           </span>
         </div>
 
-        {couponPreview && onlineItems.length > 0 && (
+        {couponPreview && bulkItems.length > 0 && (
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[#287344]">تخفیف کوپن</span>
+            <span className="text-[#287344]">تخفیف درخواست عمده</span>
 
             <span className="font-semibold text-[#287344]">
-              {discountAmount === null
+              {bulkDiscountAmount === null
                 ? "نامشخص"
-                : `− ${formatPrice(discountAmount)}`}
+                : `− ${formatPrice(bulkDiscountAmount)}`}
             </span>
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-[#777970]">روش ارسال</span>
+        {bulkItems.length > 0 && (
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[#777970]">درخواست عمده پس از تخفیف</span>
 
-          <span className="text-left font-medium text-[#303b32]">
-            {shippingMethod?.name ?? "انتخاب نشده"}
-          </span>
-        </div>
+            <span className="font-medium text-[#303b32]">
+              {formatPrice(bulkSubtotalAfterDiscount)}
+            </span>
+          </div>
+        )}
 
         {onlineItems.length > 0 && (
           <>
+            <div className="flex items-center justify-between gap-3 border-t border-[#f0efe9] pt-3">
+              <span className="text-[#777970]">روش ارسال</span>
+
+              <span className="text-left font-medium text-[#303b32]">
+                {shippingMethod?.name ?? "انتخاب نشده"}
+              </span>
+            </div>
+
             <div className="flex items-center justify-between gap-3">
               <span className="text-[#777970]">هزینه ارسال سفارش آنلاین</span>
 

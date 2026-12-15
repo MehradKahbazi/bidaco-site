@@ -77,6 +77,7 @@ export function useCheckout() {
 
     if (
       currentSession.purchaseMode !== "ALL_BULK" ||
+      currentSession.checkoutIdempotencyKey ||
       currentSession.orderIdempotencyKey ||
       currentSession.bulkRequestIdempotencyKey ||
       currentSession.submission
@@ -153,10 +154,11 @@ export function useCheckout() {
   const hasBulkItems = bulkItems.length > 0;
   const hasCartItems = effectiveItems.length > 0;
 
-  const onlineCartSignature = useMemo(
+  const checkoutCartSignature = useMemo(
     () =>
-      JSON.stringify(
-        onlineItems
+      JSON.stringify({
+        purchaseMode: session.purchaseMode,
+        items: effectiveItems
           .map((item) => ({
             variantId: item.variant.id,
             quantity: item.quantity,
@@ -164,8 +166,8 @@ export function useCheckout() {
             totalPrice: item.totalPrice,
           }))
           .sort((a, b) => a.variantId - b.variantId),
-      ),
-    [onlineItems],
+      }),
+    [effectiveItems, session.purchaseMode],
   );
 
   const checkoutCoupon = useCheckoutCoupon({
@@ -173,7 +175,8 @@ export function useCheckout() {
     sessionRef,
     purchaseMode: session.purchaseMode,
     hasOnlineItems,
-    cartSignature: onlineCartSignature,
+    hasBulkItems,
+    cartSignature: checkoutCartSignature,
     isRestoring,
     isCartLoading,
     commitSession,

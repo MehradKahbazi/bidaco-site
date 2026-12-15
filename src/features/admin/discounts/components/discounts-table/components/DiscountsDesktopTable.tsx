@@ -45,6 +45,7 @@ export default function DiscountsDesktopTable({
           <tr className="border-b border-[#eae9e3] text-xs text-gray-500">
             <th className="px-3 py-4 font-medium">کد تخفیف</th>
             <th className="px-3 py-4 font-medium">میزان تخفیف</th>
+            <th className="px-3 py-4 font-medium">نوع خرید</th>
             <th className="px-3 py-4 font-medium">حداقل سفارش</th>
             <th className="px-3 py-4 font-medium">استفاده</th>
             <th className="px-3 py-4 font-medium">بازه اعتبار</th>
@@ -72,6 +73,14 @@ export default function DiscountsDesktopTable({
 
                 <td className="px-3 py-4 font-medium text-gray-700">
                   {formatCouponDiscount(coupon)}
+                </td>
+
+                <td className="px-3 py-4 text-gray-600">
+                  {coupon.applicability === "RETAIL"
+                    ? "خرید عادی"
+                    : coupon.applicability === "BULK"
+                      ? "خرید عمده"
+                      : "هر دو نوع"}
                 </td>
 
                 <td className="px-3 py-4 text-gray-600">

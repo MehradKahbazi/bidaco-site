@@ -8,11 +8,8 @@ import type { CheckoutStep } from "@/features/checkout/types/checkout.types";
 /**
  * Defines the available checkout purchase modes.
  *
- * SPLIT:
- * Separates online-eligible items from bulk-request items.
- *
- * ALL_BULK:
- * Submits all cart items as one bulk order request.
+ * SPLIT separates online-eligible items from bulk-request items.
+ * ALL_BULK submits all cart items as one bulk order request.
  */
 export type CheckoutPurchaseMode = "SPLIT" | "ALL_BULK";
 
@@ -20,16 +17,9 @@ export type CheckoutPurchaseMode = "SPLIT" | "ALL_BULK";
  * Represents the result of a checkout submission.
  */
 export interface CheckoutSubmission {
-  /** Successfully created online order, when applicable. */
   order: CheckoutOrder | null;
-
-  /** Successfully created bulk request, when applicable. */
   bulkRequest: CheckoutBulkOrderRequest | null;
-
-  /** Whether the online order payment has been completed. */
   paymentCompleted: boolean;
-
-  /** Original cart snapshot captured before checkout submission. */
   cartSnapshot: CartItem[];
 }
 
@@ -37,23 +27,15 @@ export interface CheckoutSubmission {
  * Represents the checkout state persisted in session storage.
  */
 export interface CheckoutSession {
-  /** Currently active checkout step. */
   currentStep: CheckoutStep;
-
-  /** Selected checkout purchase mode. */
   purchaseMode: CheckoutPurchaseMode;
-
-  /** Selected delivery address identifier. */
   selectedAddressId: number | null;
-
-  /** Selected shipping method identifier. */
   selectedShippingMethodId: number | null;
-
-  /** Optional note submitted with checkout operations. */
   customerNote: string;
-
-  /** Coupon code selected for the online order. */
   couponCode: string | null;
+
+  /** Shared idempotency key for all operations in this checkout. */
+  checkoutIdempotencyKey: string | null;
 
   /** Idempotency key reserved for online order creation. */
   orderIdempotencyKey: string | null;
@@ -61,10 +43,7 @@ export interface CheckoutSession {
   /** Idempotency key reserved for bulk request creation. */
   bulkRequestIdempotencyKey: string | null;
 
-  /** Original cart snapshot captured for this checkout session. */
   cartSnapshot: CartItem[] | null;
-
-  /** Results of checkout operations completed so far. */
   submission: CheckoutSubmission | null;
 }
 
@@ -81,6 +60,7 @@ export function createInitialCheckoutSession(): CheckoutSession {
     selectedShippingMethodId: null,
     customerNote: "",
     couponCode: null,
+    checkoutIdempotencyKey: null,
     orderIdempotencyKey: null,
     bulkRequestIdempotencyKey: null,
     cartSnapshot: null,
@@ -90,8 +70,6 @@ export function createInitialCheckoutSession(): CheckoutSession {
 
 /**
  * Checks whether a value has the expected checkout session structure.
- *
- * Older sessions without couponCode remain compatible.
  *
  * @param value - Parsed session storage value.
  * @returns Whether the value has a compatible session structure.
@@ -120,19 +98,21 @@ function hasValidCheckoutSessionStructure(
     session.couponCode === null ||
     typeof session.couponCode === "string";
 
+  const isValidIdempotencyKey = (key: unknown) =>
+    key === undefined || key === null || typeof key === "string";
+
   return (
     isValidStep &&
     isValidPurchaseMode &&
     isValidCouponCode &&
+    isValidIdempotencyKey(session.checkoutIdempotencyKey) &&
+    isValidIdempotencyKey(session.orderIdempotencyKey) &&
+    isValidIdempotencyKey(session.bulkRequestIdempotencyKey) &&
     (session.selectedAddressId === null ||
       typeof session.selectedAddressId === "number") &&
     (session.selectedShippingMethodId === null ||
       typeof session.selectedShippingMethodId === "number") &&
     typeof session.customerNote === "string" &&
-    (session.orderIdempotencyKey === null ||
-      typeof session.orderIdempotencyKey === "string") &&
-    (session.bulkRequestIdempotencyKey === null ||
-      typeof session.bulkRequestIdempotencyKey === "string") &&
     (session.cartSnapshot === null || Array.isArray(session.cartSnapshot)) &&
     (session.submission === null ||
       (typeof session.submission === "object" &&
@@ -173,5 +153,8 @@ export function restoreCheckoutSession(value: unknown): CheckoutSession | null {
     ...value,
     purchaseMode: value.purchaseMode ?? "SPLIT",
     couponCode: value.couponCode ?? null,
+    checkoutIdempotencyKey: value.checkoutIdempotencyKey ?? null,
+    orderIdempotencyKey: value.orderIdempotencyKey ?? null,
+    bulkRequestIdempotencyKey: value.bulkRequestIdempotencyKey ?? null,
   };
 }
