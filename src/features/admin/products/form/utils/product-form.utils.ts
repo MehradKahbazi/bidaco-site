@@ -161,6 +161,9 @@ export function mapProduct(product: AdminProduct): FormValues {
 /**
  * Creates an empty form state for a new product.
  *
+ * The first variant is selected as the default variant so the initial
+ * form state satisfies the product's default-variant requirement.
+ *
  * @returns Empty product form values.
  */
 export function createEmptyValues(): FormValues {
@@ -174,7 +177,12 @@ export function createEmptyValues(): FormValues {
     primaryCategoryId: "",
     categoryIds: [],
     brandId: "",
-    variants: [emptyVariant()],
+    variants: [
+      {
+        ...emptyVariant(),
+        isDefault: true,
+      },
+    ],
     media: [],
     specifications: [],
   };
