@@ -1,6 +1,7 @@
 import type {
   AdminCategory,
   AdminCategoryApi,
+  AdminCategoryDetailApi,
 } from "../../types/category.types";
 
 import type { CategoryFormValues } from "../types/category-form.types";
@@ -27,7 +28,9 @@ export function createEmptyValues(): CategoryFormValues {
  * @param category - Category returned by the admin API.
  * @returns Editable category form values.
  */
-export function mapCategory(category: AdminCategoryApi): CategoryFormValues {
+export function mapCategory(
+  category: AdminCategoryDetailApi,
+): CategoryFormValues {
   return {
     title: category.name ?? "",
     slug: category.slug ?? "",

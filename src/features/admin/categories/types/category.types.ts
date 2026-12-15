@@ -19,38 +19,27 @@ export type AdminCategory = {
 };
 
 /**
- * Represents a category returned by the admin API.
+ * Represents the common category fields returned by the admin API.
  */
-export type AdminCategoryApi = {
-  /** Unique identifier of the category. */
+export type AdminCategoryDetailApi = {
   id: number;
-
-  /** Display name of the category. */
   name: string;
-
-  /** URL-friendly identifier of the category. */
   slug: string;
-
-  /** Optional category description. */
   description: string | null;
-
-  /** Optional category image URL. */
   image: string | null;
-
-  /** Parent category identifier, or null for root categories. */
   parentId: number | null;
-
-  /** Indicates whether the category is active. */
   active: boolean;
-
-  /** Number of products associated with the category. */
-  productCount: number;
-
-  /** Date when the category was created. */
   createdAt: string;
-
-  /** Date when the category was last updated. */
   updatedAt: string;
+};
+
+/**
+ * Represents a category returned by the administrative listing endpoint.
+ *
+ * Includes the number of associated products.
+ */
+export type AdminCategoryApi = AdminCategoryDetailApi & {
+  productCount: number;
 };
 
 /**
@@ -59,12 +48,7 @@ export type AdminCategoryApi = {
  * @template T Type of the response payload.
  */
 export type CategoryApiEnvelope<T> = {
-  /** Indicates whether the request was successful. */
   success: boolean;
-
-  /** Response payload returned by the API. */
   data: T;
-
-  /** Additional response metadata. */
   meta: unknown;
 };

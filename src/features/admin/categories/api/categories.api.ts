@@ -2,15 +2,12 @@ import { clientApi } from "@/lib/api/client";
 
 import type {
   AdminCategoryApi,
+  AdminCategoryDetailApi,
   CategoryApiEnvelope,
 } from "../types/category.types";
 
 /**
  * Query keys used by the administrative category API.
- *
- * @remarks
- * Centralized query keys keep category queries and mutations
- * synchronized when cached data needs to be refreshed.
  */
 export const adminCategoryKeys = {
   all: ["admin", "categories"] as const,
@@ -40,7 +37,7 @@ export type UpdateCategoryPayload = Partial<CreateCategoryPayload>;
 /**
  * Retrieves all administrative categories.
  *
- * @returns All categories, including inactive categories.
+ * @returns All categories, including inactive categories and product counts.
  */
 export async function getAdminCategories(): Promise<AdminCategoryApi[]> {
   const response =
@@ -55,12 +52,12 @@ export async function getAdminCategories(): Promise<AdminCategoryApi[]> {
  * Retrieves one administrative category.
  *
  * @param categoryId - ID of the category to retrieve.
- * @returns The requested category.
+ * @returns The requested category without listing-only product count.
  */
 export async function getAdminCategory(
   categoryId: number,
-): Promise<AdminCategoryApi> {
-  const response = await clientApi<CategoryApiEnvelope<AdminCategoryApi>>(
+): Promise<AdminCategoryDetailApi> {
+  const response = await clientApi<CategoryApiEnvelope<AdminCategoryDetailApi>>(
     `/admin/categories/${categoryId}`,
   );
 
@@ -75,8 +72,8 @@ export async function getAdminCategory(
  */
 export async function createAdminCategory(
   payload: CreateCategoryPayload,
-): Promise<AdminCategoryApi> {
-  const response = await clientApi<CategoryApiEnvelope<AdminCategoryApi>>(
+): Promise<AdminCategoryDetailApi> {
+  const response = await clientApi<CategoryApiEnvelope<AdminCategoryDetailApi>>(
     "/admin/categories",
     {
       method: "POST",
@@ -97,8 +94,8 @@ export async function createAdminCategory(
 export async function updateAdminCategory(
   categoryId: number,
   payload: UpdateCategoryPayload,
-): Promise<AdminCategoryApi> {
-  const response = await clientApi<CategoryApiEnvelope<AdminCategoryApi>>(
+): Promise<AdminCategoryDetailApi> {
+  const response = await clientApi<CategoryApiEnvelope<AdminCategoryDetailApi>>(
     `/admin/categories/${categoryId}`,
     {
       method: "PATCH",
