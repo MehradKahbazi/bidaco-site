@@ -11,6 +11,10 @@ import { InfoItem, StatusBadge } from "./AttributeStatus";
 type AttributesMobileListProps = {
   /** Attributes matching the current filters. */
   attributes: MockAdminAttribute[];
+  /** Whether the current user can update attributes. */
+  canUpdate: boolean;
+  /** Whether the current user can delete attributes. */
+  canDelete: boolean;
   /** Updates an attribute active state. */
   onToggle: (attribute: MockAdminAttribute) => void | Promise<void>;
   /** Requests deletion of an attribute. */
@@ -20,11 +24,13 @@ type AttributesMobileListProps = {
 /**
  * Renders attributes as responsive cards on smaller screens.
  *
- * @param props - Filtered attributes and action handlers.
+ * @param props - Filtered attributes, permissions, and action handlers.
  * @returns The mobile attributes list.
  */
 export default function AttributesMobileList({
   attributes,
+  canUpdate,
+  canDelete,
   onToggle,
   onDelete,
 }: AttributesMobileListProps) {
@@ -67,6 +73,8 @@ export default function AttributesMobileList({
           <div className="mt-3 flex justify-end border-t border-[#f0f0eb] pt-3">
             <AttributeActions
               attribute={attribute}
+              canUpdate={canUpdate}
+              canDelete={canDelete}
               onToggle={() => onToggle(attribute)}
               onDelete={() => onDelete(attribute)}
             />

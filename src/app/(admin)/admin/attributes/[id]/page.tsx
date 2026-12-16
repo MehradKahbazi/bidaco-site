@@ -1,7 +1,8 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import AttributeForm from "@/features/admin/attributes/components/AttributeForm";
-import { requireAdminPermission } from "@/lib/auth/permissions";
+import { requireAdminAccess } from "@/lib/auth/server";
+import { UserRole } from "@/features/account/types/auth-api.types";
 
 type EditAttributePageProps = {
   params: Promise<{
@@ -18,7 +19,16 @@ type EditAttributePageProps = {
 export default async function EditAttributePage({
   params,
 }: EditAttributePageProps) {
-  await requireAdminPermission("attributes.update");
+  const { user, permissions } = await requireAdminAccess();
+
+  if (user.role !== UserRole.ADMIN) {
+    const canRead = permissions.includes("attributes.read");
+    const canUpdate = permissions.includes("attributes.update");
+
+    if (!canRead || !canUpdate) {
+      redirect("/");
+    }
+  }
 
   const { id } = await params;
   const attributeId = Number(id);

@@ -15,6 +15,8 @@ import type {
   MockAttributeType,
 } from "../types/attribute.mock.types";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
+
 import AttributeStats from "./attributes-table/AttributeStats";
 import AttributeFilters from "./attributes-table/AttributeFilters";
 import AttributesDesktopTable from "./attributes-table/AttributesDesktopTable";
@@ -66,6 +68,10 @@ function mapAttributeToTableItem(
  * @returns The complete attributes management page.
  */
 export default function AttributesTable() {
+  const canCreate = useAdminPermission("attributes.create");
+  const canUpdate = useAdminPermission("attributes.update");
+  const canDelete = useAdminPermission("attributes.delete");
+
   const [attributes, setAttributes] = useState<MockAdminAttribute[]>([]);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<AttributeTypeFilter>("all");
@@ -89,11 +95,11 @@ export default function AttributesTable() {
         setIsLoading(true);
       }
 
-      setError("");
-
       try {
         const response = await getAdminAttributes();
+
         setAttributes(response.map(mapAttributeToTableItem));
+        setError("");
       } catch (requestError) {
         setError(
           requestError instanceof Error
@@ -112,13 +118,15 @@ export default function AttributesTable() {
   useEffect(() => {
     let isActive = true;
 
-    getAdminAttributes()
-      .then((response) => {
+    const fetchAttributes = async (): Promise<void> => {
+      try {
+        const response = await getAdminAttributes();
+
         if (isActive) {
           setAttributes(response.map(mapAttributeToTableItem));
+          setError("");
         }
-      })
-      .catch((requestError: unknown) => {
+      } catch (requestError) {
         if (isActive) {
           setError(
             requestError instanceof Error
@@ -126,12 +134,14 @@ export default function AttributesTable() {
               : "دریافت فهرست ویژگی‌ها با خطا مواجه شد.",
           );
         }
-      })
-      .finally(() => {
+      } finally {
         if (isActive) {
           setIsLoading(false);
         }
-      });
+      }
+    };
+
+    void fetchAttributes();
 
     return () => {
       isActive = false;
@@ -176,6 +186,8 @@ export default function AttributesTable() {
    * @returns Promise resolved after the update request finishes.
    */
   const toggleStatus = async (attribute: MockAdminAttribute): Promise<void> => {
+    if (!canUpdate) return;
+
     const attributeId = Number(attribute.id);
 
     if (!Number.isInteger(attributeId) || attributeId <= 0) {
@@ -224,7 +236,7 @@ export default function AttributesTable() {
    * @returns Promise resolved after the deletion request finishes.
    */
   const deleteAttribute = async (): Promise<void> => {
-    if (!attributeToDelete) return;
+    if (!canDelete || !attributeToDelete) return;
 
     const attributeId = Number(attributeToDelete.id);
 
@@ -260,6 +272,8 @@ export default function AttributesTable() {
    * @param attribute - Attribute selected for deletion.
    */
   const requestDelete = (attribute: MockAdminAttribute): void => {
+    if (!canDelete) return;
+
     setAttributeToDelete(attribute);
   };
 
@@ -276,13 +290,15 @@ export default function AttributesTable() {
           </p>
         </div>
 
-        <Link
-          href="/admin/attributes/new"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1b5548]"
-        >
-          <Plus size={17} />
-          ویژگی جدید
-        </Link>
+        {canCreate && (
+          <Link
+            href="/admin/attributes/new"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1b5548]"
+          >
+            <Plus size={17} />
+            ویژگی جدید
+          </Link>
+        )}
       </div>
 
       {notice && (
@@ -344,19 +360,23 @@ export default function AttributesTable() {
           <AttributesDesktopTable
             attributes={filteredAttributes}
             total={attributes.length}
+            canUpdate={canUpdate}
+            canDelete={canDelete}
             onToggle={toggleStatus}
             onDelete={requestDelete}
           />
 
           <AttributesMobileList
             attributes={filteredAttributes}
+            canUpdate={canUpdate}
+            canDelete={canDelete}
             onToggle={toggleStatus}
             onDelete={requestDelete}
           />
         </>
       )}
 
-      {attributeToDelete && (
+      {canDelete && attributeToDelete && (
         <AttributeDeleteDialog
           attribute={attributeToDelete}
           onCancel={() => setAttributeToDelete(null)}

@@ -13,6 +13,10 @@ type AttributesDesktopTableProps = {
   attributes: MockAdminAttribute[];
   /** Total number of attributes before filtering. */
   total: number;
+  /** Whether the current user can update attributes. */
+  canUpdate: boolean;
+  /** Whether the current user can delete attributes. */
+  canDelete: boolean;
   /** Toggles an attribute status. */
   onToggle: (attribute: MockAdminAttribute) => void | Promise<void>;
   /** Requests deletion of an attribute. */
@@ -22,12 +26,14 @@ type AttributesDesktopTableProps = {
 /**
  * Renders the desktop table layout and its result count.
  *
- * @param props - Filtered attributes, total count, and action handlers.
+ * @param props - Filtered attributes, permissions, and action handlers.
  * @returns The desktop attributes table.
  */
 export default function AttributesDesktopTable({
   attributes,
   total,
+  canUpdate,
+  canDelete,
   onToggle,
   onDelete,
 }: AttributesDesktopTableProps) {
@@ -79,6 +85,8 @@ export default function AttributesDesktopTable({
                 <td className="px-5 py-4">
                   <AttributeActions
                     attribute={attribute}
+                    canUpdate={canUpdate}
+                    canDelete={canDelete}
                     onToggle={() => onToggle(attribute)}
                     onDelete={() => onDelete(attribute)}
                   />
