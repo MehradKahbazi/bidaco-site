@@ -42,7 +42,7 @@ function normalizeAddress(address: BackendAddress): UserAddress {
  */
 function toCreateAddressInput(values: AddressFormValues): CreateAddressInput {
   return {
-    title: values.title,
+    title: values.title?.trim() || null,
     receiverName: values.recipientName,
     mobile: values.mobile,
     province: values.province,
@@ -60,7 +60,7 @@ function toCreateAddressInput(values: AddressFormValues): CreateAddressInput {
  */
 function toUpdateAddressInput(values: AddressFormValues): UpdateAddressInput {
   return {
-    title: values.title,
+    title: values.title?.trim() || null,
     receiverName: values.recipientName,
     mobile: values.mobile,
     province: values.province,

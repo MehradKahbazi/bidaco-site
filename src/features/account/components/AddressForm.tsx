@@ -27,7 +27,7 @@ const fields = [
     name: "title",
     label: "عنوان آدرس",
     placeholder: "مثلاً خانه",
-    required: true,
+    required: false,
   },
   {
     name: "recipientName",
