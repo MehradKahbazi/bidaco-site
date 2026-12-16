@@ -26,32 +26,32 @@ function isAllowedPath(path: string[], method: string): boolean {
     return false;
   }
 
+  const isValidRequestId = /^[1-9]\d*$/.test(path[0]);
+
+  if (!isValidRequestId) {
+    return false;
+  }
+
   if (method === "GET") {
-    return path.length === 1 && /^\d+$/.test(path[0]);
+    return path.length === 1;
   }
 
   if (method === "POST") {
-    return (
-      path.length === 2 &&
-      /^\d+$/.test(path[0]) &&
-      path[1] === "payment-evidence"
-    );
+    return path.length === 2 && path[1] === "payment-evidence";
   }
 
   if (method === "PATCH") {
     if (
       path.length === 2 &&
-      /^\d+$/.test(path[0]) &&
-      ["confirm", "reject"].includes(path[1])
+      ["confirm", "reject", "ship", "deliver"].includes(path[1])
     ) {
       return true;
     }
 
     return (
       path.length === 3 &&
-      /^\d+$/.test(path[0]) &&
       path[1] === "payment-evidence" &&
-      /^\d+$/.test(path[2])
+      /^[1-9]\d*$/.test(path[2])
     );
   }
 
@@ -138,7 +138,14 @@ export async function POST(
 }
 
 /**
- * Reviews payment evidence or changes the final request status.
+ * Reviews payment evidence or updates a bulk order request status.
+ *
+ * Supported operations:
+ * - Confirm a request.
+ * - Reject a request.
+ * - Register shipment.
+ * - Confirm delivery.
+ * - Review payment evidence.
  *
  * @param request - Incoming administrative update request.
  * @param context - Dynamic route parameters.
