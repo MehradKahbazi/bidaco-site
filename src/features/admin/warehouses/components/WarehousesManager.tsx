@@ -21,6 +21,7 @@ import WarehouseFormDialog from "./WarehouseFormDialog";
 import WarehouseStatistics from "./WarehouseStatistics";
 import WarehouseFilters from "./WarehouseFilters";
 import WarehouseListContent from "./WarehouseListContent";
+import { useAdminPermission } from "../../contexts/AdminPermissionsContext";
 
 /**
  * Main warehouse administration page.
@@ -41,6 +42,8 @@ export default function WarehousesManager() {
     useState<AdminWarehouse | null>(null);
 
   const [notice, setNotice] = useState("");
+
+  const canCreate = useAdminPermission("warehouses.create");
 
   const warehousesQuery = useAdminWarehouseList();
 
@@ -224,16 +227,17 @@ export default function WarehousesManager() {
             ایجاد، ویرایش و مدیریت وضعیت انبارهای فروشگاه
           </p>
         </div>
-
-        <button
-          type="button"
-          onClick={handleOpenCreate}
-          disabled={isMutating}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1b5548] disabled:opacity-50"
-        >
-          <Plus size={17} />
-          انبار جدید
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            disabled={isMutating}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1b5548] disabled:opacity-50"
+          >
+            <Plus size={17} />
+            انبار جدید
+          </button>
+        )}
       </header>
 
       {notice && (
@@ -290,6 +294,7 @@ export default function WarehousesManager() {
           loading={warehousesQuery.isLoading}
           error={warehousesQuery.isError}
           pending={isMutating}
+          canCreate={canCreate}
           onRetry={() => void warehousesQuery.refetch()}
           onCreate={handleOpenCreate}
           onEdit={handleOpenEdit}

@@ -13,6 +13,7 @@ interface WarehouseListContentProps {
   loading: boolean;
   error: boolean;
   pending: boolean;
+  canCreate: boolean;
   onRetry: () => void;
   onCreate: () => void;
   onEdit: (warehouse: AdminWarehouse) => void;
@@ -29,6 +30,7 @@ export default function WarehouseListContent({
   loading,
   error,
   pending,
+  canCreate,
   onRetry,
   onCreate,
   onEdit,
@@ -71,7 +73,7 @@ export default function WarehouseListContent({
             : "انباری با این مشخصات پیدا نشد."}
         </p>
 
-        {totalWarehouses === 0 && (
+        {totalWarehouses === 0 && canCreate && (
           <button
             type="button"
             onClick={onCreate}
