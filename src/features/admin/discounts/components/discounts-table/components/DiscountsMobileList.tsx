@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { Copy, Pencil, Trash2 } from "lucide-react";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
 import type { AdminCoupon } from "../../../types/coupon-api.types";
 
 import DiscountInfoItem from "./DiscountInfoItem";
@@ -31,6 +34,9 @@ export default function DiscountsMobileList({
   onCopy,
   onDelete,
 }: DiscountsMobileListProps) {
+  const canUpdate = useAdminPermission("discounts.update");
+  const canDelete = useAdminPermission("discounts.delete");
+
   if (coupons.length === 0) {
     return <DiscountsEmptyState />;
   }
@@ -87,7 +93,32 @@ export default function DiscountsMobileList({
             />
           </div>
 
-          <div className="mt-4 flex items-center justify-between border-t border-[#f0efe9] pt-3">
+          {(canUpdate || canDelete) && (
+            <div className="mt-4 flex items-center justify-end gap-2 border-t border-[#f0efe9] pt-3">
+              {canUpdate && (
+                <Link
+                  href={`/admin/discounts/${coupon.id}`}
+                  className="rounded-lg bg-[#edf4e9] p-2 text-[#123f35]"
+                  aria-label="ویرایش تخفیف"
+                >
+                  <Pencil size={16} />
+                </Link>
+              )}
+
+              {canDelete && (
+                <button
+                  type="button"
+                  onClick={() => onDelete(coupon)}
+                  className="rounded-lg bg-red-50 p-2 text-red-600"
+                  aria-label="حذف تخفیف"
+                >
+                  <Trash2 size={16} />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div className="mt-3 border-t border-[#f0efe9] pt-3">
             <button
               type="button"
               onClick={() => onCopy(coupon.code)}
@@ -96,25 +127,6 @@ export default function DiscountsMobileList({
               <Copy size={14} />
               کپی کد
             </button>
-
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/admin/discounts/${coupon.id}`}
-                className="rounded-lg bg-[#edf4e9] p-2 text-[#123f35]"
-                aria-label="ویرایش تخفیف"
-              >
-                <Pencil size={16} />
-              </Link>
-
-              <button
-                type="button"
-                onClick={() => onDelete(coupon)}
-                className="rounded-lg bg-red-50 p-2 text-red-600"
-                aria-label="حذف تخفیف"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
           </div>
         </div>
       ))}

@@ -1,12 +1,18 @@
+"use client";
+
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
+
 /**
- * Renders the product listing heading and create action.
+ * Renders the product listing heading and authorized create action.
  *
  * @returns Product page header.
  */
 export default function ProductsPageHeader() {
+  const canCreate = useAdminPermission("products.create");
+
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div>
@@ -19,13 +25,15 @@ export default function ProductsPageHeader() {
         </p>
       </div>
 
-      <Link
-        href="/admin/products/new"
-        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#1c5144]"
-      >
-        <Plus size={18} />
-        افزودن محصول
-      </Link>
+      {canCreate && (
+        <Link
+          href="/admin/products/new"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#1c5144]"
+        >
+          <Plus size={18} />
+          افزودن محصول
+        </Link>
+      )}
     </div>
   );
 }

@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { CheckCircle2, Copy, Pencil, Trash2, XCircle } from "lucide-react";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
 import type { AdminCoupon } from "../../../types/coupon-api.types";
 
 import DiscountStatusBadge from "./DiscountStatusBadge";
@@ -34,6 +37,9 @@ export default function DiscountsDesktopTable({
   onToggleStatus,
   onDelete,
 }: DiscountsDesktopTableProps) {
+  const canUpdate = useAdminPermission("discounts.update");
+  const canDelete = useAdminPermission("discounts.delete");
+
   if (coupons.length === 0) {
     return <DiscountsEmptyState />;
   }
@@ -116,36 +122,42 @@ export default function DiscountsDesktopTable({
                       <Copy size={16} />
                     </button>
 
-                    <Link
-                      href={`/admin/discounts/${coupon.id}`}
-                      title="ویرایش"
-                      className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
-                    >
-                      <Pencil size={16} />
-                    </Link>
+                    {canUpdate && (
+                      <>
+                        <Link
+                          href={`/admin/discounts/${coupon.id}`}
+                          title="ویرایش"
+                          className="rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+                        >
+                          <Pencil size={16} />
+                        </Link>
 
-                    <button
-                      type="button"
-                      onClick={() => onToggleStatus(coupon)}
-                      disabled={isUpdating}
-                      title={coupon.active ? "غیرفعال کردن" : "فعال کردن"}
-                      className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
-                    >
-                      {coupon.active ? (
-                        <XCircle size={16} />
-                      ) : (
-                        <CheckCircle2 size={16} />
-                      )}
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => onToggleStatus(coupon)}
+                          disabled={isUpdating}
+                          title={coupon.active ? "غیرفعال کردن" : "فعال کردن"}
+                          className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                        >
+                          {coupon.active ? (
+                            <XCircle size={16} />
+                          ) : (
+                            <CheckCircle2 size={16} />
+                          )}
+                        </button>
+                      </>
+                    )}
 
-                    <button
-                      type="button"
-                      onClick={() => onDelete(coupon)}
-                      title="حذف"
-                      className="rounded-lg p-2 text-red-500 hover:bg-red-50"
-                    >
-                      <Trash2 size={16} />
-                    </button>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => onDelete(coupon)}
+                        title="حذف"
+                        className="rounded-lg p-2 text-red-500 hover:bg-red-50"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

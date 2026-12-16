@@ -1,12 +1,18 @@
+"use client";
+
 import Link from "next/link";
 import { Plus } from "lucide-react";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
+
 /**
- * Renders the coupon management page heading and create action.
+ * Renders the coupon management heading and authorized create action.
  *
  * @returns Coupon table header.
  */
 export default function DiscountsTableHeader() {
+  const canCreate = useAdminPermission("discounts.create");
+
   return (
     <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>
@@ -19,13 +25,15 @@ export default function DiscountsTableHeader() {
         </p>
       </div>
 
-      <Link
-        href="/admin/discounts/new"
-        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#0d3028]"
-      >
-        <Plus size={18} />
-        ایجاد کد تخفیف
-      </Link>
+      {canCreate && (
+        <Link
+          href="/admin/discounts/new"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#0d3028]"
+        >
+          <Plus size={18} />
+          ایجاد کد تخفیف
+        </Link>
+      )}
     </div>
   );
 }
