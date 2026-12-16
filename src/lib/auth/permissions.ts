@@ -16,13 +16,32 @@ import { requireAdminAccess } from "@/lib/auth/server";
 export async function requireAdminPermission(
   permissionCode: string,
 ): Promise<AuthUser> {
+  return requireAdminPermissions(permissionCode);
+}
+
+/**
+ * Requires all specified permissions to access an administrative page.
+ *
+ * Permissions are checked against one authenticated access lookup.
+ * ADMIN users automatically satisfy every permission requirement.
+ *
+ * @param permissionCodes Required permission codes.
+ * @returns Authenticated user authorized to access the page.
+ */
+export async function requireAdminPermissions(
+  ...permissionCodes: string[]
+): Promise<AuthUser> {
   const { user, permissions } = await requireAdminAccess();
 
   if (user.role === UserRole.ADMIN) {
     return user;
   }
 
-  if (!permissions.includes(permissionCode)) {
+  const hasAllPermissions = permissionCodes.every((permissionCode) =>
+    permissions.includes(permissionCode),
+  );
+
+  if (!hasAllPermissions) {
     redirect("/");
   }
 
