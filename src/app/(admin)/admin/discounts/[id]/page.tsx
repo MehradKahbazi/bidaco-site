@@ -1,25 +1,38 @@
 import { notFound } from "next/navigation";
 
 import DiscountForm from "@/features/admin/discounts/components/DiscountForm";
-import { requireAdminPermission } from "@/lib/auth/permissions";
+import { requireAdminPermissions } from "@/lib/auth/permissions";
 
+/**
+ * Defines the dynamic route parameters for the discount edit page.
+ */
 type PageProps = {
-  params: Promise<{ id: string }>;
+  params: Promise<{
+    id: string;
+  }>;
 };
 
 /**
- * Renders the administrative coupon edit page.
+ * Renders the administrative discount edit page.
+ *
+ * The edit form requires permission to read the existing coupon
+ * and its product and category assignment options.
  *
  * @param props - Dynamic route parameters.
- * @returns Coupon edit form.
+ * @returns Authorized discount edit form.
  */
 export default async function EditDiscountPage({ params }: PageProps) {
-  await requireAdminPermission("discounts.update");
+  await requireAdminPermissions(
+    "discounts.read",
+    "discounts.update",
+    "products.read",
+    "categories.read",
+  );
 
   const { id } = await params;
   const couponId = Number(id);
 
-  if (!Number.isInteger(couponId) || couponId <= 0) {
+  if (!Number.isSafeInteger(couponId) || couponId <= 0) {
     notFound();
   }
 
