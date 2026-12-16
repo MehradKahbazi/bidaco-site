@@ -14,7 +14,6 @@ import { useAddAdminBulkOrderPaymentEvidence } from "../hooks/bulk-order-request
 
 type BulkOrderPaymentEvidenceFormProps = {
   requestId: number;
-  mediaBaseUrl: string;
 };
 
 /**

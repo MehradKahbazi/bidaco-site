@@ -28,7 +28,6 @@ export interface CustomerBulkOrderRequestItem {
 
 export interface CustomerBulkOrderReceiptMedia {
   id: number;
-  path: string;
   mimeType: string | null;
 }
 

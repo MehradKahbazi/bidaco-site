@@ -57,10 +57,8 @@ function formatDate(value: string): string {
  */
 export default function BulkOrderRequestDetails({
   requestId,
-  mediaBaseUrl,
 }: {
   requestId: number;
-  mediaBaseUrl: string;
 }) {
   const query = useMyBulkOrderRequest(requestId);
   const [showEvidenceForm, setShowEvidenceForm] = useState(false);

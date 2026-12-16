@@ -56,7 +56,6 @@ export interface BulkOrderRequestItem {
  */
 export interface BulkOrderRequestReceiptMedia {
   id: number;
-  path: string;
   mimeType: string | null;
 }
 

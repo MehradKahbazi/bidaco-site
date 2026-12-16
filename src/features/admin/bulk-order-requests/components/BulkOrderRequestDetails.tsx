@@ -32,10 +32,8 @@ import { useAdminPermission } from "../../contexts/AdminPermissionsContext";
  */
 export default function BulkOrderRequestDetails({
   requestId,
-  mediaBaseUrl,
 }: {
   requestId: number;
-  mediaBaseUrl: string;
 }) {
   const {
     data: request,
@@ -200,10 +198,7 @@ export default function BulkOrderRequestDetails({
       </section>
 
       {canCreateEvidence && canSubmitEvidence && (
-        <BulkOrderPaymentEvidenceForm
-          requestId={request.id}
-          mediaBaseUrl={mediaBaseUrl}
-        />
+        <BulkOrderPaymentEvidenceForm requestId={request.id} />
       )}
 
       {canUpdateRequest && <BulkOrderRequestDecisionPanel request={request} />}
