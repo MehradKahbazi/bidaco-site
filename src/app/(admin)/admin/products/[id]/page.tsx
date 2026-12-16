@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import ProductForm from "@/features/admin/products/form/ProductForm";
-import { requireAdminPermission } from "@/lib/auth/permissions";
+import { requireAdminPermissions } from "@/lib/auth/permissions";
 
 /**
  * Defines the route parameters for the product edit page.
@@ -15,16 +15,23 @@ type EditProductPageProps = {
 /**
  * Renders the product edit page.
  *
- * The product is loaded by ProductForm through the authenticated
- * same-origin admin API route.
+ * The product and its catalog dependencies are loaded through
+ * authenticated same-origin API routes.
  *
  * @param props - Dynamic route parameters.
- * @returns Product edit form or the Next.js not-found page for invalid IDs.
+ * @returns Product edit form or the not-found page for invalid IDs.
  */
 export default async function EditProductPage({
   params,
 }: EditProductPageProps) {
-  await requireAdminPermission("products.update");
+  await requireAdminPermissions(
+    "products.read",
+    "products.update",
+    "categories.read",
+    "brands.read",
+    "warehouses.read",
+    "attributes.read",
+  );
 
   const { id } = await params;
   const productId = Number(id);

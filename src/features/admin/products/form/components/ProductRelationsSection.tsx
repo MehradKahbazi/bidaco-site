@@ -9,6 +9,7 @@ import ProductRelationProductSelector from "./ProductRelationProductSelector";
 
 import type { ProductRelationType } from "../../api/product-relations.api";
 import type { AdminProduct } from "../../types/product.types";
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
 
 /**
  * Persian labels for supported product relationship types.
@@ -31,7 +32,8 @@ const RELATION_TYPES = Object.entries(RELATION_TYPE_LABELS) as [
 /**
  * Manages outgoing relationships for an existing product.
  *
- * Supports listing, creating, updating and deleting relationships.
+ * Users with products.read can inspect existing relationships.
+ * Creating, updating and deleting relationships requires products.update.
  *
  * @param productId - Source product identifier.
  * @returns Product relationship management section.
@@ -41,6 +43,8 @@ export default function ProductRelationsSection({
 }: {
   productId: number;
 }) {
+  const canManageRelations = useAdminPermission("products.update");
+
   const {
     relations,
     isLoading,
@@ -72,7 +76,7 @@ export default function ProductRelationsSection({
    * Creates a relationship with the selected target product.
    */
   async function handleCreate() {
-    if (!selectedProduct || isSelfRelation) {
+    if (!canManageRelations || !selectedProduct || isSelfRelation) {
       return;
     }
 
@@ -97,12 +101,20 @@ export default function ProductRelationsSection({
 
   /**
    * Starts editing one existing relationship.
+   *
+   * @param relationId - Relationship identifier.
+   * @param currentType - Current relationship type.
+   * @param currentSortOrder - Current display order.
    */
   function startEditing(
     relationId: number,
     currentType: ProductRelationType,
     currentSortOrder: number,
   ) {
+    if (!canManageRelations) {
+      return;
+    }
+
     setEditingId(relationId);
     setEditingType(currentType);
     setEditingSortOrder(String(currentSortOrder));
@@ -112,7 +124,7 @@ export default function ProductRelationsSection({
    * Saves changes to the selected relationship.
    */
   async function handleUpdate() {
-    if (editingId === null) {
+    if (!canManageRelations || editingId === null) {
       return;
     }
 
@@ -134,8 +146,14 @@ export default function ProductRelationsSection({
 
   /**
    * Deletes a relationship after user confirmation.
+   *
+   * @param relationId - Relationship identifier.
    */
   async function handleDelete(relationId: number) {
+    if (!canManageRelations) {
+      return;
+    }
+
     const confirmed = window.confirm(
       "آیا از حذف این رابطه محصول اطمینان داری؟",
     );
@@ -183,89 +201,89 @@ export default function ProductRelationsSection({
         </div>
       )}
 
-      {/* Create product relationship */}
-      <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 md:grid-cols-2">
-        <div className="md:col-span-2">
-          <label className="mb-2 block text-sm font-medium text-gray-700">
-            انتخاب محصول مقصد
-          </label>
+      {canManageRelations && (
+        <div className="grid grid-cols-1 gap-3 rounded-xl bg-gray-50 p-4 md:grid-cols-2">
+          <div className="md:col-span-2">
+            <label className="mb-2 block text-sm font-medium text-gray-700">
+              انتخاب محصول مقصد
+            </label>
 
-          <ProductRelationProductSelector
-            value={selectedProduct}
-            onChange={setSelectedProduct}
-            excludeProductId={productId}
-            disabled={isMutating}
-          />
+            <ProductRelationProductSelector
+              value={selectedProduct}
+              onChange={setSelectedProduct}
+              excludeProductId={productId}
+              disabled={isMutating}
+            />
 
-          {isSelfRelation && (
-            <p className="mt-2 text-xs text-red-600">
-              نمی‌توانی خود محصول را به‌عنوان محصول مرتبط انتخاب کنی.
-            </p>
-          )}
-        </div>
-
-        <div>
-          <label
-            htmlFor="relation-type"
-            className="mb-2 block text-sm font-medium text-gray-700"
-          >
-            نوع رابطه
-          </label>
-
-          <select
-            id="relation-type"
-            value={type}
-            disabled={isMutating}
-            onChange={(event) =>
-              setType(event.target.value as ProductRelationType)
-            }
-            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123f35] disabled:opacity-50"
-          >
-            {RELATION_TYPES.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label
-            htmlFor="relation-sort-order"
-            className="mb-2 block text-sm font-medium text-gray-700"
-          >
-            ترتیب نمایش
-          </label>
-
-          <input
-            id="relation-sort-order"
-            type="number"
-            min="0"
-            value={sortOrder}
-            disabled={isMutating}
-            onChange={(event) => setSortOrder(event.target.value)}
-            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123f35] disabled:opacity-50"
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <button
-            type="button"
-            onClick={handleCreate}
-            disabled={isMutating || !selectedProduct || isSelfRelation}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1b5547] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isMutating ? (
-              <LoaderCircle size={17} className="animate-spin" />
-            ) : (
-              <Plus size={17} />
+            {isSelfRelation && (
+              <p className="mt-2 text-xs text-red-600">
+                نمی‌توانی خود محصول را به‌عنوان محصول مرتبط انتخاب کنی.
+              </p>
             )}
-            افزودن رابطه محصول
-          </button>
-        </div>
-      </div>
+          </div>
 
-      {/* Existing relationships */}
+          <div>
+            <label
+              htmlFor="relation-type"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              نوع رابطه
+            </label>
+
+            <select
+              id="relation-type"
+              value={type}
+              disabled={isMutating}
+              onChange={(event) =>
+                setType(event.target.value as ProductRelationType)
+              }
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123f35] disabled:opacity-50"
+            >
+              {RELATION_TYPES.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="relation-sort-order"
+              className="mb-2 block text-sm font-medium text-gray-700"
+            >
+              ترتیب نمایش
+            </label>
+
+            <input
+              id="relation-sort-order"
+              type="number"
+              min="0"
+              value={sortOrder}
+              disabled={isMutating}
+              onChange={(event) => setSortOrder(event.target.value)}
+              className="w-full rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none focus:border-[#123f35] disabled:opacity-50"
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <button
+              type="button"
+              onClick={handleCreate}
+              disabled={isMutating || !selectedProduct || isSelfRelation}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1b5547] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isMutating ? (
+                <LoaderCircle size={17} className="animate-spin" />
+              ) : (
+                <Plus size={17} />
+              )}
+              افزودن رابطه محصول
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold text-gray-800">روابط ثبت‌شده</h3>
@@ -308,7 +326,7 @@ export default function ProductRelationsSection({
                     </p>
                   )}
 
-                  {editingId === relation.id ? (
+                  {canManageRelations && editingId === relation.id ? (
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <select
                         value={editingType}
@@ -350,63 +368,65 @@ export default function ProductRelationsSection({
                   )}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2">
-                  {editingId === relation.id ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={handleUpdate}
-                        disabled={isMutating}
-                        aria-label="ذخیره تغییرات"
-                        className="rounded-lg bg-[#edf4e9] p-2 text-[#315b3d] disabled:opacity-50"
-                      >
-                        {isMutating ? (
-                          <LoaderCircle size={17} className="animate-spin" />
-                        ) : (
-                          <Check size={17} />
-                        )}
-                      </button>
+                {canManageRelations && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    {editingId === relation.id ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleUpdate}
+                          disabled={isMutating}
+                          aria-label="ذخیره تغییرات"
+                          className="rounded-lg bg-[#edf4e9] p-2 text-[#315b3d] disabled:opacity-50"
+                        >
+                          {isMutating ? (
+                            <LoaderCircle size={17} className="animate-spin" />
+                          ) : (
+                            <Check size={17} />
+                          )}
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        disabled={isMutating}
-                        aria-label="لغو ویرایش"
-                        className="rounded-lg bg-gray-100 p-2 text-gray-600"
-                      >
-                        <X size={17} />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          startEditing(
-                            relation.id,
-                            relation.type,
-                            relation.sortOrder,
-                          )
-                        }
-                        disabled={isMutating}
-                        aria-label="ویرایش رابطه"
-                        className="rounded-lg bg-gray-100 p-2 text-gray-600 transition hover:bg-gray-200"
-                      >
-                        <Pencil size={17} />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          disabled={isMutating}
+                          aria-label="لغو ویرایش"
+                          className="rounded-lg bg-gray-100 p-2 text-gray-600"
+                        >
+                          <X size={17} />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            startEditing(
+                              relation.id,
+                              relation.type,
+                              relation.sortOrder,
+                            )
+                          }
+                          disabled={isMutating}
+                          aria-label="ویرایش رابطه"
+                          className="rounded-lg bg-gray-100 p-2 text-gray-600 transition hover:bg-gray-200"
+                        >
+                          <Pencil size={17} />
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(relation.id)}
-                        disabled={isMutating}
-                        aria-label="حذف رابطه"
-                        className="rounded-lg bg-red-50 p-2 text-red-600 transition hover:bg-red-100"
-                      >
-                        <Trash2 size={17} />
-                      </button>
-                    </>
-                  )}
-                </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(relation.id)}
+                          disabled={isMutating}
+                          aria-label="حذف رابطه"
+                          className="rounded-lg bg-red-50 p-2 text-red-600 transition hover:bg-red-100"
+                        >
+                          <Trash2 size={17} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
