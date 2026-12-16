@@ -21,6 +21,7 @@ import BulkOrderRequestDecisionPanel from "./BulkOrderRequestDecisionPanel";
 import BulkOrderRequestItemsCard from "./BulkOrderRequestItemsCard";
 import BulkOrderRequestSummary from "./BulkOrderRequestSummary";
 import BulkOrderRequestShipmentPanel from "./shipment/BulkOrderRequestShipmentPanel";
+import { useAdminPermission } from "../../contexts/AdminPermissionsContext";
 
 /**
  * Displays the complete administrative view of one bulk order request.
@@ -50,6 +51,8 @@ export default function BulkOrderRequestDetails({
   } = useAdminBulkOrderRequest(requestId);
 
   const reviewEvidence = useReviewAdminBulkOrderPaymentEvidence();
+  const canUpdateRequest = useAdminPermission("bulk-order-requests.update");
+  const canUpdatePayments = useAdminPermission("payments.update");
 
   /**
    * Sends an independent review decision for one payment evidence.
@@ -62,6 +65,10 @@ export default function BulkOrderRequestDetails({
     evidenceId: number,
     status: "VERIFIED" | "REJECTED",
   ): void {
+    if (!canUpdatePayments) {
+      return;
+    }
+
     reviewEvidence.mutate({
       requestId,
       evidenceId,
@@ -156,7 +163,7 @@ export default function BulkOrderRequestDetails({
 
       <BulkOrderRequestItemsCard items={request.items} />
 
-      <BulkOrderRequestShipmentPanel request={request} />
+      {canUpdateRequest && <BulkOrderRequestShipmentPanel request={request} />}
 
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -187,20 +194,21 @@ export default function BulkOrderRequestDetails({
                 mediaBaseUrl={mediaBaseUrl}
                 reviewing={reviewEvidence.isPending}
                 onReview={handleEvidenceReview}
+                canReviewEvidence={canUpdatePayments}
               />
             ))}
           </div>
         )}
       </section>
 
-      {canSubmitEvidence && (
+      {canUpdatePayments && canSubmitEvidence && (
         <BulkOrderPaymentEvidenceForm
           requestId={request.id}
           mediaBaseUrl={mediaBaseUrl}
         />
       )}
 
-      <BulkOrderRequestDecisionPanel request={request} />
+      {canUpdateRequest && <BulkOrderRequestDecisionPanel request={request} />}
     </div>
   );
 }

@@ -23,6 +23,7 @@ type BulkOrderPaymentEvidenceCardProps = {
   evidence: BulkOrderRequestPaymentEvidence;
   mediaBaseUrl: string;
   reviewing: boolean;
+  canReviewEvidence: boolean;
   onReview: (evidenceId: number, status: "VERIFIED" | "REJECTED") => void;
 };
 
@@ -63,8 +64,9 @@ export default function BulkOrderPaymentEvidenceCard({
   mediaBaseUrl,
   reviewing,
   onReview,
+  canReviewEvidence,
 }: BulkOrderPaymentEvidenceCardProps) {
-  const canReview = evidence.status === "PENDING";
+  const canReview = canReviewEvidence && evidence.status === "PENDING";
 
   const receiptUrl = evidence.receiptMedia?.path
     ? getReceiptImageUrl(evidence.receiptMedia.path, mediaBaseUrl)
