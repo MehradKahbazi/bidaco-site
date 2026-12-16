@@ -1,5 +1,11 @@
 import ProductsTable from "@/features/admin/products/components/ProductsTable";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
-export default function AdminProductsPage() {
+/**
+ * Renders the administrative products list.
+ */
+export default async function AdminProductsPage() {
+  await requireAdminPermission("products.read");
+
   return <ProductsTable />;
 }

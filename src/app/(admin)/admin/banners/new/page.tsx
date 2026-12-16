@@ -1,5 +1,11 @@
 import BannerForm from "@/features/admin/banners/components/BannerForm";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
-export default function NewBannerPage() {
+/**
+ * Renders the banner creation form.
+ */
+export default async function NewBannerPage() {
+  await requireAdminPermission("media.create");
+
   return <BannerForm mode="create" />;
 }

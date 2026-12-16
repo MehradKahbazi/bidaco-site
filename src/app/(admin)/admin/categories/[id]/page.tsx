@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import CategoryForm from "@/features/admin/categories/form/CategoryForm";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
 /**
  * Defines the route parameters for the category edit page.
@@ -35,6 +36,8 @@ function getMediaBaseUrl(): string {
 export default async function EditCategoryPage({
   params,
 }: EditCategoryPageProps) {
+  await requireAdminPermission("categories.update");
+
   const { id } = await params;
   const categoryId = Number(id);
 

@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import BulkOrderRequestDetails from "@/features/admin/bulk-order-requests/components/BulkOrderRequestDetails";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
 /**
  * Defines the dynamic route parameters for a bulk order request.
@@ -35,6 +36,8 @@ function getMediaBaseUrl(): string {
 export default async function BulkOrderRequestDetailsPage({
   params,
 }: BulkOrderRequestDetailsPageProps) {
+  await requireAdminPermission("bulk-order-requests.read");
+
   const { id } = await params;
   const requestId = Number(id);
 

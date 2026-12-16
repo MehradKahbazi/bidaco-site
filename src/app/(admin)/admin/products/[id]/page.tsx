@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import ProductForm from "@/features/admin/products/form/ProductForm";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
 /**
  * Defines the route parameters for the product edit page.
@@ -23,6 +24,8 @@ type EditProductPageProps = {
 export default async function EditProductPage({
   params,
 }: EditProductPageProps) {
+  await requireAdminPermission("products.update");
+
   const { id } = await params;
   const productId = Number(id);
 

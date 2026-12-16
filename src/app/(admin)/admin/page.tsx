@@ -11,6 +11,7 @@ import {
   Truck,
   AlertCircle,
 } from "lucide-react";
+import { requireAdmin } from "@/lib/auth/server";
 
 const stats = [
   {
@@ -110,7 +111,8 @@ const quickActions = [
   },
 ];
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+  await requireAdmin();
   return (
     <div className="mx-auto max-w-[1600px] space-y-7">
       {/* Page heading */}

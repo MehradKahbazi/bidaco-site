@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 
 import OrderDetails from "@/features/admin/orders/components/order-details/OrderDetails";
+import { requireAdminPermission } from "@/lib/auth/permissions";
+
 /**
  * Defines the dynamic administrative order page parameters.
  */
@@ -17,6 +19,8 @@ type PageProps = {
  * @returns Order details page.
  */
 export default async function AdminOrderDetailsPage({ params }: PageProps) {
+  await requireAdminPermission("orders.read");
+
   const { id } = await params;
   const orderId = Number(id);
 

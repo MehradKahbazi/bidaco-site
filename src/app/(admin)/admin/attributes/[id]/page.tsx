@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import AttributeForm from "@/features/admin/attributes/components/AttributeForm";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
 type EditAttributePageProps = {
   params: Promise<{
@@ -17,6 +18,8 @@ type EditAttributePageProps = {
 export default async function EditAttributePage({
   params,
 }: EditAttributePageProps) {
+  await requireAdminPermission("attributes.update");
+
   const { id } = await params;
   const attributeId = Number(id);
 

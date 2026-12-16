@@ -1,5 +1,11 @@
 import CategoriesTable from "@/features/admin/categories/components/CategoriesTable";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
-export default function AdminCategoriesPage() {
+/**
+ * Renders the administrative categories list.
+ */
+export default async function AdminCategoriesPage() {
+  await requireAdminPermission("categories.read");
+
   return <CategoriesTable />;
 }

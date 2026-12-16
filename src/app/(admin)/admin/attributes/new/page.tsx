@@ -1,5 +1,11 @@
 import AttributeForm from "@/features/admin/attributes/components/AttributeForm";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
-export default function NewAttributePage() {
+/**
+ * Renders the attribute creation page.
+ */
+export default async function NewAttributePage() {
+  await requireAdminPermission("attributes.create");
+
   return <AttributeForm />;
 }

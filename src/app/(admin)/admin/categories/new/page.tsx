@@ -1,4 +1,5 @@
 import CategoryForm from "@/features/admin/categories/form/CategoryForm";
+import { requireAdminPermission } from "@/lib/auth/permissions";
 
 /**
  * Resolves the public static media directory from the backend URL.
@@ -18,6 +19,8 @@ function getMediaBaseUrl(): string {
 /**
  * Renders the category creation page.
  */
-export default function NewCategoryPage() {
+export default async function NewCategoryPage() {
+  await requireAdminPermission("categories.create");
+
   return <CategoryForm mediaBaseUrl={getMediaBaseUrl()} />;
 }
