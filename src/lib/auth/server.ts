@@ -2,21 +2,22 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+
 import type { AuthUser } from "@/features/account/types/auth-api.types";
 import { UserRole } from "@/features/account/types/auth-api.types";
 
 const API_BASE_URL = process.env.API_BASE_URL;
 const AUTH_COOKIE_NAME = "bidaco_access_token";
 
-/**
- * Represents the actual backend response for GET /auth/me.
- *
- * The backend returns the authenticated user directly inside `data`.
- */
-type AuthMeResponse = {
+type ApiResponse<T> = {
   success: boolean;
-  data: AuthUser;
+  data: T;
   meta: unknown | null;
+};
+
+export type AdminAccessContext = {
+  user: AuthUser;
+  permissions: string[];
 };
 
 if (!API_BASE_URL) {
@@ -25,10 +26,6 @@ if (!API_BASE_URL) {
 
 /**
  * Retrieves the authenticated user from the backend.
- *
- * The access token is read from the HttpOnly cookie and sent to the
- * backend as a Bearer token. Invalid or unavailable authentication
- * returns null instead of throwing an error.
  *
  * @returns Authenticated user or null when authentication is unavailable.
  */
@@ -54,7 +51,7 @@ export async function getServerAuthUser(): Promise<AuthUser | null> {
       return null;
     }
 
-    const result = (await response.json()) as AuthMeResponse;
+    const result = (await response.json()) as ApiResponse<AuthUser>;
 
     if (!result.success || !result.data?.id) {
       return null;
@@ -67,9 +64,47 @@ export async function getServerAuthUser(): Promise<AuthUser | null> {
 }
 
 /**
- * Requires an authenticated user.
+ * Retrieves permissions assigned to the authenticated user.
  *
- * Redirects unauthenticated visitors to the login page.
+ * @param user - Authenticated user.
+ * @returns Assigned permission codes, or an empty array on failure.
+ */
+async function getServerUserPermissions(user: AuthUser): Promise<string[]> {
+  if (user.role === UserRole.ADMIN) {
+    return [];
+  }
+
+  const cookieStore = await cookies();
+  const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+
+  if (!token) {
+    return [];
+  }
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/permissions/me`, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return [];
+    }
+
+    const result = (await response.json()) as ApiResponse<string[]>;
+
+    return result.success && Array.isArray(result.data) ? result.data : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Requires an authenticated user.
  *
  * @returns Authenticated user.
  */
@@ -86,9 +121,6 @@ export async function requireAuthUser(): Promise<AuthUser> {
 /**
  * Requires an authenticated administrator.
  *
- * Redirects unauthenticated users to login and non-admin users
- * to the storefront homepage.
- *
  * @returns Authenticated administrator.
  */
 export async function requireAdmin(): Promise<AuthUser> {
@@ -99,4 +131,35 @@ export async function requireAdmin(): Promise<AuthUser> {
   }
 
   return user;
+}
+
+/**
+ * Requires an administrator or a STAFF user with at least one permission.
+ *
+ * @returns User identity and assigned permission codes.
+ */
+export async function requireAdminAccess(): Promise<AdminAccessContext> {
+  const user = await requireAuthUser();
+
+  if (user.role === UserRole.ADMIN) {
+    return {
+      user,
+      permissions: [],
+    };
+  }
+
+  if (user.role !== UserRole.STAFF) {
+    redirect("/");
+  }
+
+  const permissions = await getServerUserPermissions(user);
+
+  if (permissions.length === 0) {
+    redirect("/");
+  }
+
+  return {
+    user,
+    permissions,
+  };
 }

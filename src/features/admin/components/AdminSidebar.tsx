@@ -29,49 +29,35 @@ import {
   ClipboardList,
 } from "lucide-react";
 
+import { UserRole } from "@/features/account/types/auth-api.types";
+
 type AdminSidebarProps = {
   isOpen: boolean;
   onClose: () => void;
+  role: UserRole;
+  permissions: string[];
 };
 
 const menuGroups = [
   {
     title: "نمای کلی",
-    items: [
-      {
-        label: "داشبورد",
-        href: "/admin",
-        icon: LayoutDashboard,
-      },
-    ],
+    items: [{ label: "داشبورد", href: "/admin", icon: LayoutDashboard }],
   },
   {
     title: "فروش و محصولات",
     items: [
       { label: "محصولات", href: "/admin/products", icon: Package },
       { label: "دسته‌بندی‌ها", href: "/admin/categories", icon: Tags },
-      {
-        label: "ویژگی‌ها",
-        href: "/admin/attributes",
-        icon: SlidersHorizontal,
-      },
+      { label: "ویژگی‌ها", href: "/admin/attributes", icon: SlidersHorizontal },
       { label: "موجودی انبار", href: "/admin/inventory", icon: Warehouse },
-      {
-        label: "مدیریت انبارها",
-        href: "/admin/warehouses",
-        icon: Building2,
-      },
+      { label: "مدیریت انبارها", href: "/admin/warehouses", icon: Building2 },
       { label: "سفارش‌ها", href: "/admin/orders", icon: ShoppingCart },
       {
         label: "درخواست‌های خرید عمده",
         href: "/admin/bulk-order-requests",
         icon: ClipboardList,
       },
-      {
-        label: "تخفیف‌ها",
-        href: "/admin/discounts",
-        icon: TicketPercent,
-      },
+      { label: "تخفیف‌ها", href: "/admin/discounts", icon: TicketPercent },
     ],
   },
   {
@@ -90,11 +76,7 @@ const menuGroups = [
       { label: "صفحات ثابت", href: "/admin/pages", icon: FileText },
       { label: "بنرها", href: "/admin/banners", icon: Image },
       { label: "سؤالات متداول", href: "/admin/faqs", icon: HelpCircle },
-      {
-        label: "صفحه اصلی",
-        href: "/admin/homepage",
-        icon: PanelsTopLeft,
-      },
+      { label: "صفحه اصلی", href: "/admin/homepage", icon: PanelsTopLeft },
       { label: "منوها", href: "/admin/menus", icon: Menu },
     ],
   },
@@ -125,13 +107,86 @@ const menuGroups = [
 ];
 
 /**
- * Renders the administrative sidebar and navigation groups.
+ * Returns the permission required to display a navigation item.
  *
- * @param props - Sidebar visibility and close handler.
- * @returns Administrative navigation sidebar.
+ * @param href - Administrative page URL.
+ * @returns Required permission code, or null for administrator-only pages.
  */
-export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
+function getRequiredPermission(href: string): string | null {
+  const rules: Record<string, string> = {
+    "/admin/products": "products.read",
+    "/admin/categories": "categories.read",
+    "/admin/attributes": "attributes.read",
+    "/admin/inventory": "inventory.read",
+    "/admin/warehouses": "warehouses.read",
+    "/admin/orders": "orders.read",
+    "/admin/bulk-order-requests": "bulk-order-requests.read",
+    "/admin/discounts": "discounts.read",
+    "/admin/blog": "blog.read",
+    "/admin/blog-categories": "blog.read",
+    "/admin/pages": "pages.read",
+    "/admin/banners": "media.read",
+    "/admin/faqs": "pages.read",
+    "/admin/homepage": "pages.update",
+    "/admin/menus": "pages.update",
+    "/admin/reviews": "reviews.read",
+    "/admin/settings/shipping": "shipping.read",
+    "/admin/settings/payment": "payments.read",
+  };
+
+  return rules[href] ?? null;
+}
+
+/**
+ * Determines whether a user can see a navigation item.
+ *
+ * @param href - Administrative page URL.
+ * @param role - Current user's role.
+ * @param permissions - Assigned permission codes.
+ * @returns Whether the navigation item should be displayed.
+ */
+function canAccessMenuItem(
+  href: string,
+  role: UserRole,
+  permissions: string[],
+): boolean {
+  if (role === UserRole.ADMIN) {
+    return true;
+  }
+
+  if (href === "/admin" || href === "/admin/customers") {
+    return false;
+  }
+
+  const requiredPermission = getRequiredPermission(href);
+
+  return (
+    requiredPermission !== null && permissions.includes(requiredPermission)
+  );
+}
+
+/**
+ * Renders the role-aware administrative sidebar.
+ *
+ * @param props - Sidebar visibility and authorization context.
+ * @returns Filtered administrative navigation.
+ */
+export default function AdminSidebar({
+  isOpen,
+  onClose,
+  role,
+  permissions,
+}: AdminSidebarProps) {
   const pathname = usePathname();
+
+  const visibleGroups = menuGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) =>
+        canAccessMenuItem(item.href, role, permissions),
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <aside
@@ -151,7 +206,9 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
 
           <span>
             <span className="block font-black text-[#123f35]">بیداکو</span>
-            <span className="text-xs text-gray-400">پنل مدیریت</span>
+            <span className="text-xs text-gray-400">
+              {role === UserRole.ADMIN ? "پنل مدیریت" : "پنل کاربری کارکنان"}
+            </span>
           </span>
         </Link>
 
@@ -166,7 +223,7 @@ export default function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
       </div>
 
       <nav className="min-h-0 flex-1 space-y-6 overflow-y-auto px-3 py-5">
-        {menuGroups.map((group) => (
+        {visibleGroups.map((group) => (
           <div key={group.title}>
             <h3 className="mb-2 px-3 text-[11px] font-bold text-gray-400">
               {group.title}

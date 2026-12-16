@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Suspense } from "react";
 
 import AdminShell from "@/features/admin/components/AdminShell";
-import { requireAdmin } from "@/lib/auth/server";
+import { requireAdminAccess } from "@/lib/auth/server";
 
 /**
  * Defines the properties accepted by the admin layout.
@@ -12,23 +12,23 @@ type AdminLayoutProps = {
 };
 
 /**
- * Renders the authenticated admin interface.
- *
- * @remarks
- * Authentication reads request-time cookies, so this async component
- * must be rendered inside a Suspense boundary.
+ * Renders the authenticated administrative interface.
  *
  * @param props - Admin layout content.
- * @returns The authenticated admin shell and its child routes.
+ * @returns Authorized admin shell and child routes.
  */
 async function AdminLayoutContent({ children }: AdminLayoutProps) {
-  await requireAdmin();
+  const { user, permissions } = await requireAdminAccess();
 
-  return <AdminShell>{children}</AdminShell>;
+  return (
+    <AdminShell role={user.role} permissions={permissions}>
+      {children}
+    </AdminShell>
+  );
 }
 
 /**
- * Provides the shared layout for admin routes.
+ * Provides the shared layout for administrative routes.
  *
  * @param props - Admin layout properties.
  * @returns Admin layout with a loading fallback.
