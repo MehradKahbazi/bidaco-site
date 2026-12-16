@@ -12,10 +12,14 @@ import type {
 /**
  * Manages SEO metadata for an admin product.
  *
- * Handles initial data loading, local field updates,
+ * Handles permission-aware data loading, local field updates,
  * and persisting changes through the product SEO API.
+ *
+ * @param productId - Product identifier.
+ * @param enabled - Whether the user is allowed to read SEO metadata.
+ * @returns SEO state and actions.
  */
-export function useAdminProductSeo(productId: number) {
+export function useAdminProductSeo(productId: number, enabled = true) {
   const [seo, setSeo] = useState<ProductSeoMetadata | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -23,9 +27,13 @@ export function useAdminProductSeo(productId: number) {
   const [notice, setNotice] = useState<string | null>(null);
 
   /**
-   * Loads the SEO metadata for the current product.
+   * Loads SEO metadata only when the user has read permission.
    */
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
     let cancelled = false;
 
     getProductSeo(productId)
@@ -53,10 +61,13 @@ export function useAdminProductSeo(productId: number) {
     return () => {
       cancelled = true;
     };
-  }, [productId]);
+  }, [productId, enabled]);
 
   /**
    * Updates a single SEO field in local state.
+   *
+   * @param field - SEO property to update.
+   * @param value - New property value.
    */
   const updateField = useCallback(
     <K extends keyof UpdateProductSeoPayload>(
@@ -79,9 +90,11 @@ export function useAdminProductSeo(productId: number) {
 
   /**
    * Persists the current SEO metadata.
+   *
+   * @returns Updated SEO metadata or null when saving fails.
    */
   const save = useCallback(async () => {
-    if (!seo) return;
+    if (!enabled || !seo) return null;
 
     setIsSaving(true);
     setError(null);
@@ -105,11 +118,11 @@ export function useAdminProductSeo(productId: number) {
     } finally {
       setIsSaving(false);
     }
-  }, [productId, seo]);
+  }, [enabled, productId, seo]);
 
   return {
     seo,
-    isLoading,
+    isLoading: enabled && isLoading,
     isSaving,
     error,
     notice,

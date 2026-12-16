@@ -2,6 +2,8 @@
 
 import { LoaderCircle } from "lucide-react";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
+
 import ProductFormHeader from "./components/ProductFormHeader";
 import ProductGeneralInfo from "./components/ProductGeneralInfo";
 import ProductMediaSection from "./components/ProductMediaSection";
@@ -26,6 +28,8 @@ import ProductFormFeedback from "./components/ProductFormFeedback";
  * @returns Product management form.
  */
 export default function ProductForm({ productId }: ProductFormProps) {
+  const canReadSeo = useAdminPermission("seo.read");
+
   const {
     values,
     categories,
@@ -114,7 +118,9 @@ export default function ProductForm({ productId }: ProductFormProps) {
             <>
               <ProductRelationsSection productId={Number(productId)} />
 
-              <ProductSeoSection productId={Number(productId)} />
+              {canReadSeo && (
+                <ProductSeoSection productId={Number(productId)} />
+              )}
             </>
           )}
         </div>
