@@ -1,9 +1,11 @@
 import { ArrowDownToLine, ArrowUpFromLine, RefreshCw } from "lucide-react";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
+
 import type { InventoryStockActionsProps } from "./inventory-manager.types";
 
 /**
- * Displays stock increase, decrease and correction actions.
+ * Displays stock adjustment actions when the user has permission.
  */
 export default function InventoryStockActions({
   stock,
@@ -11,6 +13,12 @@ export default function InventoryStockActions({
   onOut,
   onAdjust,
 }: InventoryStockActionsProps) {
+  const canUpdateInventory = useAdminPermission("inventory.update");
+
+  if (!canUpdateInventory) {
+    return null;
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       <button

@@ -153,6 +153,12 @@ function canAccessMenuItem(
   if (role === UserRole.ADMIN) {
     return true;
   }
+  if (href === "/admin/inventory") {
+    return (
+      permissions.includes("inventory.read") &&
+      permissions.includes("warehouses.read")
+    );
+  }
 
   if (href === "/admin" || href === "/admin/customers") {
     return false;
