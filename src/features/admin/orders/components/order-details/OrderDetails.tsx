@@ -18,6 +18,7 @@ import OrderStatusActions from "./OrderStatusActions";
 import OrderCustomerSection from "./OrderCustomerSection";
 import OrderPaymentSection from "./OrderPaymentSection";
 import OrderNote from "./OrderNote";
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
 
 /**
  * Defines the properties of the administrative order details page.
@@ -47,6 +48,9 @@ export default function OrderDetails({ orderId }: OrderDetailsProps) {
 
   const updateStatusMutation = useUpdateAdminOrderStatus();
   const cancelOrderMutation = useCancelAdminOrder();
+
+  const canUpdate = useAdminPermission("orders.update");
+  const canCancel = useAdminPermission("orders.cancel");
 
   /**
    * Copies the supplied text to the clipboard and displays the result.
@@ -211,6 +215,8 @@ export default function OrderDetails({ orderId }: OrderDetailsProps) {
             onAdvanceStatus={updateStatus}
             onCancelOrder={cancelOrder}
             disabled={isMutating}
+            canUpdate={canUpdate}
+            canCancelOrder={canCancel}
           />
 
           <OrderCustomerSection customer={order.user} onCopyText={copyText} />

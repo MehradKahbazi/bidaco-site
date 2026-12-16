@@ -19,16 +19,14 @@ type OrderStatusActionsProps = {
   disabled: boolean;
   onAdvanceStatus: () => void;
   onCancelOrder: () => void;
+  canUpdate: boolean;
+  canCancelOrder: boolean;
 };
 
 /**
  * Renders the available administrative actions for an order.
  *
- * A tracking number can be entered before advancing a packed order
- * to the shipped status. The tracking number is optional because
- * some shipping methods do not provide carrier tracking.
- *
- * @param props - Current order status and mutation callbacks.
+ * @param props - Current order status, permissions, and mutation callbacks.
  * @returns Order status actions section.
  */
 export default function OrderStatusActions({
@@ -40,9 +38,11 @@ export default function OrderStatusActions({
   disabled,
   onAdvanceStatus,
   onCancelOrder,
+  canUpdate,
+  canCancelOrder,
 }: OrderStatusActionsProps) {
   const nextStatus = getNextAdminOrderStatus(currentStatus);
-  const canCancel = currentStatus === "PENDING";
+  const canCancel = currentStatus === "PENDING" && canCancelOrder;
   const isDispatching = nextStatus === "SHIPPED";
 
   return (
@@ -58,7 +58,7 @@ export default function OrderStatusActions({
           </div>
         </div>
 
-        {isDispatching && (
+        {canUpdate && isDispatching && (
           <div>
             <label
               htmlFor="order-tracking-number"
@@ -86,7 +86,7 @@ export default function OrderStatusActions({
           </div>
         )}
 
-        {nextStatus ? (
+        {canUpdate && nextStatus ? (
           <button
             type="button"
             onClick={onAdvanceStatus}
@@ -99,7 +99,11 @@ export default function OrderStatusActions({
               ? "در حال ثبت..."
               : `تغییر وضعیت به ${adminOrderStatusLabels[nextStatus]}`}
           </button>
-        ) : currentStatus === "PENDING" ? (
+        ) : currentStatus === "PENDING" && !canUpdate ? (
+          <p className="rounded-xl bg-gray-50 px-3 py-3 text-xs leading-6 text-gray-500">
+            شما مجوز تغییر وضعیت سفارش را ندارید.
+          </p>
+        ) : !nextStatus && currentStatus === "PENDING" ? (
           <div className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50 p-3">
             <CreditCard size={18} className="mt-0.5 shrink-0 text-amber-600" />
 
@@ -108,11 +112,11 @@ export default function OrderStatusActions({
               دستی از این بخش امکان‌پذیر نیست.
             </p>
           </div>
-        ) : (
+        ) : !nextStatus ? (
           <p className="rounded-xl bg-gray-50 px-3 py-3 text-xs leading-6 text-gray-500">
             این سفارش به وضعیت نهایی خود رسیده است و مرحله بعدی ندارد.
           </p>
-        )}
+        ) : null}
 
         {canCancel && (
           <button
