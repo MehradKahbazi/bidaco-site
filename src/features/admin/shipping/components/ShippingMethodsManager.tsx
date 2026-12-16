@@ -16,6 +16,7 @@ import type {
   ShippingMethodStatusFilter,
 } from "../types/shipping.types";
 
+import { useAdminPermission } from "../../contexts/AdminPermissionsContext";
 import ShippingMethodFormDialog from "./ShippingMethodFormDialog";
 
 /**
@@ -53,6 +54,10 @@ export default function ShippingMethodsManager() {
 
   const [notice, setNotice] = useState("");
 
+  const canCreate = useAdminPermission("shipping.create");
+  const canUpdate = useAdminPermission("shipping.update");
+  const canDelete = useAdminPermission("shipping.delete");
+
   const methodsQuery = useAdminShippingMethodList();
 
   const createMutation = useCreateAdminShippingMethod();
@@ -66,9 +71,6 @@ export default function ShippingMethodsManager() {
     updateMutation.isPending ||
     deleteMutation.isPending;
 
-  /**
-   * Filters shipping methods by name, identifier and active status.
-   */
   const filteredMethods = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
 
@@ -101,6 +103,8 @@ export default function ShippingMethodsManager() {
    * Opens the create dialog and clears previous errors.
    */
   function handleOpenCreate() {
+    if (!canCreate) return;
+
     createMutation.reset();
     setNotice("");
     setIsCreateOpen(true);
@@ -112,6 +116,8 @@ export default function ShippingMethodsManager() {
    * @param method - Shipping method to edit.
    */
   function handleOpenEdit(method: AdminShippingMethod) {
+    if (!canUpdate) return;
+
     updateMutation.reset();
     setNotice("");
     setShippingMethodToEdit(method);
@@ -123,6 +129,8 @@ export default function ShippingMethodsManager() {
    * @param method - Shipping method selected for deletion.
    */
   function handleOpenDelete(method: AdminShippingMethod) {
+    if (!canDelete) return;
+
     deleteMutation.reset();
     setNotice("");
     setShippingMethodToDelete(method);
@@ -134,7 +142,11 @@ export default function ShippingMethodsManager() {
    * @param payload - Shipping method data.
    * @returns Promise resolved after creation.
    */
-  async function handleCreate(payload: CreateShippingMethodPayload) {
+  async function handleCreate(
+    payload: CreateShippingMethodPayload,
+  ): Promise<void> {
+    if (!canCreate) return;
+
     try {
       await createMutation.mutateAsync(payload);
 
@@ -151,8 +163,10 @@ export default function ShippingMethodsManager() {
    * @param payload - Updated shipping method data.
    * @returns Promise resolved after update.
    */
-  async function handleUpdate(payload: CreateShippingMethodPayload) {
-    if (!shippingMethodToEdit) {
+  async function handleUpdate(
+    payload: CreateShippingMethodPayload,
+  ): Promise<void> {
+    if (!canUpdate || !shippingMethodToEdit) {
       return;
     }
 
@@ -174,7 +188,11 @@ export default function ShippingMethodsManager() {
    *
    * @param method - Shipping method whose status should change.
    */
-  async function handleToggleStatus(method: AdminShippingMethod) {
+  async function handleToggleStatus(
+    method: AdminShippingMethod,
+  ): Promise<void> {
+    if (!canUpdate) return;
+
     setNotice("");
 
     try {
@@ -196,8 +214,8 @@ export default function ShippingMethodsManager() {
   /**
    * Deletes the selected shipping method.
    */
-  async function handleDelete() {
-    if (!shippingMethodToDelete) {
+  async function handleDelete(): Promise<void> {
+    if (!canDelete || !shippingMethodToDelete) {
       return;
     }
 
@@ -239,6 +257,8 @@ export default function ShippingMethodsManager() {
     inactive: methods.filter((method) => !method.active).length,
   };
 
+  const hasAnyOperationPermission = canUpdate || canDelete;
+
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
@@ -252,15 +272,17 @@ export default function ShippingMethodsManager() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleOpenCreate}
-          disabled={isMutating}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1b5548] disabled:opacity-50"
-        >
-          <Plus size={17} />
-          روش ارسال جدید
-        </button>
+        {canCreate && (
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            disabled={isMutating}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#123f35] px-4 py-3 text-sm font-medium text-white transition hover:bg-[#1b5548] disabled:opacity-50"
+          >
+            <Plus size={17} />
+            روش ارسال جدید
+          </button>
+        )}
       </header>
 
       {notice && (
@@ -302,6 +324,7 @@ export default function ShippingMethodsManager() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#eae9e3] bg-white p-5">
           <p className="text-sm text-gray-500">کل روش‌های ارسال</p>
+
           <p className="mt-2 text-2xl font-bold text-[#123f35]">
             {statistics.total.toLocaleString("fa-IR")}
           </p>
@@ -309,6 +332,7 @@ export default function ShippingMethodsManager() {
 
         <div className="rounded-2xl border border-[#dce8d6] bg-[#f8fbf6] p-5">
           <p className="text-sm text-gray-500">روش‌های فعال</p>
+
           <p className="mt-2 text-2xl font-bold text-[#315b3d]">
             {statistics.active.toLocaleString("fa-IR")}
           </p>
@@ -316,6 +340,7 @@ export default function ShippingMethodsManager() {
 
         <div className="rounded-2xl border border-[#eae9e3] bg-white p-5">
           <p className="text-sm text-gray-500">روش‌های غیرفعال</p>
+
           <p className="mt-2 text-2xl font-bold text-gray-500">
             {statistics.inactive.toLocaleString("fa-IR")}
           </p>
@@ -384,7 +409,7 @@ export default function ShippingMethodsManager() {
                 : "روش ارسالی با این فیلترها پیدا نشد."}
             </p>
 
-            {methods.length === 0 && (
+            {methods.length === 0 && canCreate && (
               <p className="mt-2 text-sm text-gray-400">
                 برای نمایش روش‌های ارسال در checkout، اولین روش را ایجاد کن.
               </p>
@@ -397,11 +422,16 @@ export default function ShippingMethodsManager() {
                 <thead className="bg-[#f8f9f6] text-xs text-gray-500">
                   <tr>
                     <th className="px-5 py-4 font-semibold">روش ارسال</th>
+
                     <th className="px-5 py-4 font-semibold">هزینه</th>
+
                     <th className="px-5 py-4 font-semibold">وضعیت</th>
-                    <th className="px-5 py-4 text-left font-semibold">
-                      عملیات
-                    </th>
+
+                    {hasAnyOperationPermission && (
+                      <th className="px-5 py-4 text-left font-semibold">
+                        عملیات
+                      </th>
+                    )}
                   </tr>
                 </thead>
 
@@ -442,38 +472,48 @@ export default function ShippingMethodsManager() {
                         </span>
                       </td>
 
-                      <td className="px-5 py-4">
-                        <div className="flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStatus(method)}
-                            disabled={isMutating}
-                            className="rounded-lg px-2.5 py-2 text-xs font-medium text-[#456b50] hover:bg-[#edf4e9] disabled:opacity-50"
-                          >
-                            {method.active ? "غیرفعال‌سازی" : "فعال‌سازی"}
-                          </button>
+                      {hasAnyOperationPermission && (
+                        <td className="px-5 py-4">
+                          <div className="flex items-center justify-end gap-2">
+                            {canUpdate && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleToggleStatus(method)
+                                  }
+                                  disabled={isMutating}
+                                  className="rounded-lg px-2.5 py-2 text-xs font-medium text-[#456b50] hover:bg-[#edf4e9] disabled:opacity-50"
+                                >
+                                  {method.active ? "غیرفعال‌سازی" : "فعال‌سازی"}
+                                </button>
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(method)}
-                            disabled={isMutating}
-                            aria-label="ویرایش روش ارسال"
-                            className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-[#123f35] disabled:opacity-50"
-                          >
-                            <Pencil size={17} />
-                          </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenEdit(method)}
+                                  disabled={isMutating}
+                                  aria-label="ویرایش روش ارسال"
+                                  className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-[#123f35] disabled:opacity-50"
+                                >
+                                  <Pencil size={17} />
+                                </button>
+                              </>
+                            )}
 
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDelete(method)}
-                            disabled={isMutating}
-                            aria-label="حذف روش ارسال"
-                            className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-                          >
-                            <Trash2 size={17} />
-                          </button>
-                        </div>
-                      </td>
+                            {canDelete && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenDelete(method)}
+                                disabled={isMutating}
+                                aria-label="حذف روش ارسال"
+                                className="rounded-lg p-2 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                              >
+                                <Trash2 size={17} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -488,7 +528,7 @@ export default function ShippingMethodsManager() {
         )}
       </section>
 
-      {isCreateOpen && (
+      {canCreate && isCreateOpen && (
         <ShippingMethodFormDialog
           shippingMethod={null}
           pending={createMutation.isPending}
@@ -497,7 +537,7 @@ export default function ShippingMethodsManager() {
         />
       )}
 
-      {shippingMethodToEdit && (
+      {canUpdate && shippingMethodToEdit && (
         <ShippingMethodFormDialog
           key={shippingMethodToEdit.id}
           shippingMethod={shippingMethodToEdit}
@@ -507,7 +547,7 @@ export default function ShippingMethodsManager() {
         />
       )}
 
-      {shippingMethodToDelete && (
+      {canDelete && shippingMethodToDelete && (
         <div
           className="fixed inset-0 z-[110] flex items-center justify-center bg-black/40 p-4"
           onMouseDown={(event) => {
