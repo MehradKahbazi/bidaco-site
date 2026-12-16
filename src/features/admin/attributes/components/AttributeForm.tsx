@@ -470,6 +470,24 @@ export default function AttributeForm({
           });
         }
       } else if (createdAttributeId && originalAttribute) {
+        const hasAttributeChanges =
+          originalAttribute.name !== payload.name ||
+          originalAttribute.slug !== payload.slug ||
+          originalAttribute.type !== payload.type ||
+          originalAttribute.scope !== payload.scope ||
+          originalAttribute.filterable !== payload.filterable ||
+          originalAttribute.active !== payload.active;
+
+        if (hasAttributeChanges) {
+          if (!canUpdateAttribute) {
+            throw new Error(
+              "ویژگی قبلاً ایجاد شده است. برای ذخیره تغییرات مشخصات آن، مجوز attributes.update لازم است. در صورت نداشتن این مجوز، صفحه را دوباره بارگذاری کن.",
+            );
+          }
+
+          await updateAdminAttribute(createdAttributeId, payload);
+        }
+
         const removedValues = originalAttribute.values.filter(
           (item) => !values.values.includes(item.value),
         );
