@@ -19,8 +19,12 @@ import type {
   AdminAttribute,
   AttributeScope,
 } from "../types/attribute.types";
-import type { MockAdminAttribute } from "../types/attribute.mock.types";
-import type { MockAttributeType } from "../types/attribute.mock.types";
+import type {
+  MockAdminAttribute,
+  MockAttributeType,
+} from "../types/attribute.mock.types";
+
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
 
 import AttributeBasicInfoSection from "./attribute-form/AttributeBasicInfoSection";
 import AttributeValuesSection from "./attribute-form/AttributeValuesSection";
@@ -85,8 +89,8 @@ function mapAttributeToFormValues(
 /**
  * Renders the attribute creation and editing form.
  *
- * Attribute creation is connected to the administrative API.
- * Editing remains separate until its update workflow is implemented.
+ * Each attribute and attribute-value operation is guarded by its
+ * corresponding permission before the API request is executed.
  *
  * @param props - Optional attribute data for edit mode.
  * @returns The complete attribute form.
@@ -96,6 +100,12 @@ export default function AttributeForm({
   initialAttribute,
 }: AttributeFormProps) {
   const router = useRouter();
+
+  const canCreateAttribute = useAdminPermission("attributes.create");
+  const canUpdateAttribute = useAdminPermission("attributes.update");
+  const canCreateValue = useAdminPermission("attributes.create");
+  const canUpdateValue = useAdminPermission("attributes.update");
+  const canDeleteValue = useAdminPermission("attributes.delete");
 
   const [values, setValues] = useState<AttributeFormValues>({
     name: initialAttribute?.name ?? "",
@@ -135,6 +145,13 @@ export default function AttributeForm({
   const isEditing = Boolean(
     attributeId || initialAttribute || createdAttributeId,
   );
+
+  const isExistingAttribute = Boolean(attributeId || initialAttribute);
+
+  const canSubmit = isExistingAttribute
+    ? canUpdateAttribute
+    : canCreateAttribute;
+
   /**
    * Loads the selected attribute and initializes the form.
    */
@@ -144,9 +161,6 @@ export default function AttributeForm({
     let isActive = true;
 
     const loadAttribute = async (): Promise<void> => {
-      setIsLoading(true);
-      setNotice("");
-
       try {
         const attribute = await getAdminAttribute(attributeId);
 
@@ -209,6 +223,11 @@ export default function AttributeForm({
    * @returns Nothing.
    */
   const addValue = (): void => {
+    if (!canCreateValue) {
+      setNotice("مجوز افزودن مقدار جدید را نداری.");
+      return;
+    }
+
     const value = newValue.trim();
 
     if (!value || values.values.includes(value)) return;
@@ -220,10 +239,22 @@ export default function AttributeForm({
   /**
    * Removes a value from the selectable values list.
    *
+   * Persisted values require the delete permission.
+   * Unsaved local values can be removed without an API permission.
+   *
    * @param valueToRemove - Value that should be removed.
    * @returns Nothing.
    */
   const removeValue = (valueToRemove: string): void => {
+    const persistedValue = originalAttribute?.values.find(
+      (item) => item.value === valueToRemove,
+    );
+
+    if (persistedValue && !canDeleteValue) {
+      setNotice("مجوز حذف مقدار ذخیره‌شده را نداری.");
+      return;
+    }
+
     updateField(
       "values",
       values.values.filter((value) => value !== valueToRemove),
@@ -241,6 +272,10 @@ export default function AttributeForm({
     valueId: number,
     nextValue: string,
   ): Promise<void> => {
+    if (!canUpdateValue) {
+      throw new Error("مجوز ویرایش مقدار ویژگی را نداری.");
+    }
+
     if (!effectiveAttributeId) {
       throw new Error("شناسه ویژگی معتبر نیست.");
     }
@@ -335,20 +370,10 @@ export default function AttributeForm({
   };
 
   /**
-   * Validates and submits a new attribute to the backend.
-   *
-   * Selectable values are created after the parent attribute is created.
-   *
-   * @param event - Form submission event.
-   * @returns Promise resolved after submission finishes.
-   */
-
-  /**
    * Creates a new attribute or updates an existing attribute.
    *
-   * Selectable values are synchronized with the backend.
-   * If a multi-step operation fails, the latest persisted state is
-   * reloaded while preserving the user's intended form values.
+   * Selectable values are synchronized with the backend using their
+   * individual create, update, and delete permissions.
    *
    * @param event - Form submission event.
    * @returns Promise resolved after submission finishes.
@@ -357,6 +382,15 @@ export default function AttributeForm({
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> => {
     event.preventDefault();
+
+    if (!canSubmit) {
+      setNotice(
+        isEditing
+          ? "مجوز ویرایش ویژگی را نداری."
+          : "مجوز ایجاد ویژگی را نداری.",
+      );
+      return;
+    }
 
     if (hasOptions && values.values.length === 0) {
       setNotice("برای این نوع ویژگی، حداقل یک مقدار تعریف کن.");
@@ -370,10 +404,35 @@ export default function AttributeForm({
       return;
     }
 
+    if (isEditing && originalAttribute) {
+      const removedValues = originalAttribute.values.filter(
+        (item) => !values.values.includes(item.value),
+      );
+
+      const addedValues = values.values.filter(
+        (value) =>
+          !originalAttribute.values.some((item) => item.value === value),
+      );
+
+      if (removedValues.length > 0 && !canDeleteValue) {
+        setNotice(
+          "برای حذف مقادیر ذخیره‌شده، مجوز attributes.delete لازم است.",
+        );
+        return;
+      }
+
+      if (addedValues.length > 0 && !canCreateValue) {
+        setNotice("برای افزودن مقادیر جدید، مجوز attributes.create لازم است.");
+        return;
+      }
+    } else if (values.values.length > 0 && !canCreateValue) {
+      setNotice("برای ایجاد مقادیر ویژگی، مجوز attributes.create لازم است.");
+      return;
+    }
+
     setIsSubmitting(true);
     setNotice("");
 
-    // Keeps track of the attribute even if value creation fails.
     let submittedAttributeId = effectiveAttributeId;
 
     try {
@@ -388,7 +447,7 @@ export default function AttributeForm({
         active: values.status === "active",
       };
 
-      if (isEditing && effectiveAttributeId && originalAttribute) {
+      if (isExistingAttribute && effectiveAttributeId && originalAttribute) {
         await updateAdminAttribute(effectiveAttributeId, payload);
 
         const removedValues = originalAttribute.values.filter(
@@ -400,14 +459,32 @@ export default function AttributeForm({
             !originalAttribute.values.some((item) => item.value === value),
         );
 
-        // Delete values that were removed from the form.
         for (const item of removedValues) {
           await deleteAdminAttributeValue(effectiveAttributeId, item.id);
         }
 
-        // Create values that do not exist on the backend yet.
         for (const value of addedValues) {
           await createAdminAttributeValue(effectiveAttributeId, {
+            value,
+            sortOrder: values.values.indexOf(value),
+          });
+        }
+      } else if (createdAttributeId && originalAttribute) {
+        const removedValues = originalAttribute.values.filter(
+          (item) => !values.values.includes(item.value),
+        );
+
+        const addedValues = values.values.filter(
+          (value) =>
+            !originalAttribute.values.some((item) => item.value === value),
+        );
+
+        for (const item of removedValues) {
+          await deleteAdminAttributeValue(createdAttributeId, item.id);
+        }
+
+        for (const value of addedValues) {
+          await createAdminAttributeValue(createdAttributeId, {
             value,
             sortOrder: values.values.indexOf(value),
           });
@@ -415,12 +492,10 @@ export default function AttributeForm({
       } else {
         const attribute = await createAdminAttribute(payload);
 
-        // Save the ID immediately to prevent duplicate attribute creation.
         submittedAttributeId = attribute.id;
         setCreatedAttributeId(attribute.id);
         setOriginalAttribute(attribute);
 
-        // Create selectable values for the newly created attribute.
         for (const [index, value] of values.values.entries()) {
           await createAdminAttributeValue(attribute.id, {
             value,
@@ -441,15 +516,11 @@ export default function AttributeForm({
 
       if (submittedAttributeId) {
         try {
-          // Reload the actual persisted state after a partial failure.
           const latestAttribute = await getAdminAttribute(submittedAttributeId);
 
           setCreatedAttributeId(attributeId ? null : submittedAttributeId);
-
           setOriginalAttribute(latestAttribute);
 
-          // Keep values.values unchanged so the user can retry
-          // the remaining operations without losing unsaved values.
           setNotice(
             `${errorMessage} اطلاعات ذخیره‌شده از سرور به‌روزرسانی شد. تغییرات را بررسی و دوباره تلاش کن.`,
           );
@@ -474,6 +545,10 @@ export default function AttributeForm({
    * @returns Promise resolved after the deletion finishes.
    */
   const handleDeletePersistedValue = async (valueId: number): Promise<void> => {
+    if (!canDeleteValue) {
+      throw new Error("مجوز حذف مقدار ویژگی را نداری.");
+    }
+
     if (!effectiveAttributeId) {
       throw new Error("شناسه ویژگی معتبر نیست.");
     }
@@ -554,6 +629,9 @@ export default function AttributeForm({
               persistedValues={originalAttribute?.values ?? []}
               onUpdatePersistedValue={handleUpdatePersistedValue}
               onDeletePersistedValue={handleDeletePersistedValue}
+              canCreateValue={canCreateValue}
+              canUpdateValue={canUpdateValue}
+              canDeleteValue={canDeleteValue}
             />
           )}
         </div>
@@ -577,6 +655,7 @@ export default function AttributeForm({
           <AttributeFormActions
             isEditing={isEditing}
             isSubmitting={isSubmitting}
+            canSubmit={canSubmit}
           />
         </div>
       </div>

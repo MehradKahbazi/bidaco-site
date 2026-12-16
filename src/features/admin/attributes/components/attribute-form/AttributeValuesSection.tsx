@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, X } from "lucide-react";
 
 import type { AttributeValue } from "../../types/attribute.types";
 import { ATTRIBUTE_INPUT_CLASS } from "./attribute-form.styles";
@@ -33,15 +33,24 @@ type AttributeValuesSectionProps = {
 
   /** Deletes an existing selectable value through the backend. */
   onDeletePersistedValue: (valueId: number) => Promise<void>;
+
+  /** Whether the user can create selectable values. */
+  canCreateValue: boolean;
+
+  /** Whether the user can update persisted selectable values. */
+  canUpdateValue: boolean;
+
+  /** Whether the user can delete persisted selectable values. */
+  canDeleteValue: boolean;
 };
 
 /**
  * Renders the editor for selectable attribute values.
  *
- * Existing values can be edited or deleted through the backend while
- * unsaved values remain locally editable.
+ * Existing values can be edited or deleted according to their
+ * individual permissions while unsaved values remain locally editable.
  *
- * @param props - Current values and value management handlers.
+ * @param props - Current values, permissions, and management handlers.
  * @returns The selectable values section.
  */
 export default function AttributeValuesSection({
@@ -53,6 +62,9 @@ export default function AttributeValuesSection({
   onRemoveValue,
   onUpdatePersistedValue,
   onDeletePersistedValue,
+  canCreateValue,
+  canUpdateValue,
+  canDeleteValue,
 }: AttributeValuesSectionProps) {
   const [editingValueId, setEditingValueId] = useState<number | null>(null);
   const [editingValue, setEditingValue] = useState("");
@@ -68,6 +80,8 @@ export default function AttributeValuesSection({
    * @returns Nothing.
    */
   const startEditing = (value: AttributeValue): void => {
+    if (!canUpdateValue) return;
+
     setEditingValueId(value.id);
     setEditingValue(value.value);
     setPendingDeleteId(null);
@@ -91,6 +105,11 @@ export default function AttributeValuesSection({
    * @returns Promise resolved after the update finishes.
    */
   const saveEditing = async (): Promise<void> => {
+    if (!canUpdateValue) {
+      setActionError("مجوز ویرایش مقدار ویژگی را نداری.");
+      return;
+    }
+
     const nextValue = editingValue.trim();
 
     if (!editingValueId || !nextValue) {
@@ -136,6 +155,11 @@ export default function AttributeValuesSection({
    * @returns Promise resolved after the deletion finishes.
    */
   const confirmDelete = async (valueId: number): Promise<void> => {
+    if (!canDeleteValue) {
+      setActionError("مجوز حذف مقدار ویژگی را نداری.");
+      return;
+    }
+
     setIsDeleting(true);
     setActionError("");
 
@@ -167,6 +191,8 @@ export default function AttributeValuesSection({
       return;
     }
 
+    if (!canDeleteValue) return;
+
     setEditingValueId(null);
     setPendingDeleteId(persistedValue.id);
   };
@@ -179,29 +205,31 @@ export default function AttributeValuesSection({
         گزینه‌هایی را تعریف کن که هنگام ثبت محصول قابل انتخاب باشند.
       </p>
 
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input
-          value={newValue}
-          onChange={(event) => onNewValueChange(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              onAddValue();
-            }
-          }}
-          placeholder="مثلاً سفید"
-          className={ATTRIBUTE_INPUT_CLASS}
-        />
+      {canCreateValue && (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            value={newValue}
+            onChange={(event) => onNewValueChange(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                onAddValue();
+              }
+            }}
+            placeholder="مثلاً سفید"
+            className={ATTRIBUTE_INPUT_CLASS}
+          />
 
-        <button
-          type="button"
-          onClick={onAddValue}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#edf4e9] px-5 py-3 text-sm font-medium text-[#315b3d] transition hover:bg-[#e1ecd9]"
-        >
-          <Plus size={17} />
-          افزودن مقدار
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={onAddValue}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#edf4e9] px-5 py-3 text-sm font-medium text-[#315b3d] transition hover:bg-[#e1ecd9]"
+          >
+            <Plus size={17} />
+            افزودن مقدار
+          </button>
+        </div>
+      )}
 
       <div className="mt-5 flex flex-wrap gap-2">
         {values.map((value) => {
@@ -210,7 +238,6 @@ export default function AttributeValuesSection({
           );
 
           const isEditingThisValue = persistedValue?.id === editingValueId;
-
           const isPendingDelete = persistedValue?.id === pendingDeleteId;
 
           if (isEditingThisValue && persistedValue) {
@@ -297,7 +324,7 @@ export default function AttributeValuesSection({
             >
               {value}
 
-              {persistedValue && (
+              {persistedValue && canUpdateValue && (
                 <button
                   type="button"
                   onClick={() => startEditing(persistedValue)}
@@ -309,15 +336,17 @@ export default function AttributeValuesSection({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => handleRemove(value)}
-                aria-label={`حذف ${value}`}
-                title="حذف مقدار"
-                className="text-gray-400 transition hover:text-red-500"
-              >
-                <X size={15} />
-              </button>
+              {(!persistedValue || canDeleteValue) && (
+                <button
+                  type="button"
+                  onClick={() => handleRemove(value)}
+                  aria-label={`حذف ${value}`}
+                  title="حذف مقدار"
+                  className="text-gray-400 transition hover:text-red-500"
+                >
+                  <X size={15} />
+                </button>
+              )}
             </span>
           );
         })}

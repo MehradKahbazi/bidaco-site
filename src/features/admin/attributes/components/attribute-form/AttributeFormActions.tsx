@@ -7,25 +7,30 @@ import { LoaderCircle, Save } from "lucide-react";
 type AttributeFormActionsProps = {
   /** Determines whether the form is editing an existing attribute. */
   isEditing: boolean;
+
   /** Determines whether a submission is in progress. */
   isSubmitting: boolean;
+
+  /** Determines whether the current user can submit the form. */
+  canSubmit: boolean;
 };
 
 /**
  * Renders the submit and cancel actions.
  *
- * @param props - Form mode and submission state.
+ * @param props - Form mode, permission, and submission state.
  * @returns The attribute form action buttons.
  */
 export default function AttributeFormActions({
   isEditing,
   isSubmitting,
+  canSubmit,
 }: AttributeFormActionsProps) {
   return (
     <div className="flex flex-col gap-3">
       <button
         type="submit"
-        disabled={isSubmitting}
+        disabled={isSubmitting || !canSubmit}
         className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123f35] px-5 py-3.5 text-sm font-medium text-white transition hover:bg-[#1b5548] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isSubmitting ? (
