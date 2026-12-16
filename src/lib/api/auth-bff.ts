@@ -313,23 +313,13 @@ export async function updateCurrentUser(body: unknown): Promise<NextResponse> {
 /**
  * Proxies an authenticated user request to the backend.
  *
- * @remarks
  * The access token is read exclusively from the HttpOnly cookie.
- * The incoming HTTP method and request body are forwarded to the backend.
- *
- * GET and HEAD requests do not forward a request body.
- * The backend response status is preserved.
- * A 401 response clears the local authentication cookie.
+ * Multipart form data is parsed and forwarded as FormData to preserve
+ * binary file contents and allow fetch to generate a valid boundary.
  *
  * @param request - Incoming Next.js request.
  * @param path - Backend endpoint path.
  * @returns Backend response with its original HTTP status.
- *
- * @example
- * await proxyAuthenticatedUserRequest(
- *   request,
- *   "/users/me/addresses",
- * );
  */
 export async function proxyAuthenticatedUserRequest(
   request: NextRequest,
@@ -344,20 +334,31 @@ export async function proxyAuthenticatedUserRequest(
 
   try {
     const hasBody = !["GET", "HEAD"].includes(request.method);
-    const body = hasBody ? await request.text() : undefined;
+    const contentType = request.headers.get("content-type") ?? "";
+    const headers = new Headers({
+      Accept: "application/json",
+      Authorization: `Bearer ${token}`,
+    });
+
+    let body: BodyInit | undefined;
+
+    if (hasBody) {
+      if (contentType.toLowerCase().includes("multipart/form-data")) {
+        body = await request.formData();
+      } else {
+        const textBody = await request.text();
+
+        if (textBody) {
+          body = textBody;
+
+          headers.set("Content-Type", contentType || "application/json");
+        }
+      }
+    }
 
     const response = await fetch(backendUrl(path), {
       method: request.method,
-      headers: {
-        Accept: "application/json",
-        Authorization: `Bearer ${token}`,
-        ...(body
-          ? {
-              "Content-Type":
-                request.headers.get("content-type") ?? "application/json",
-            }
-          : {}),
-      },
+      headers,
       body,
       cache: "no-store",
     });
