@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import {
   isSameOriginRequest,
+  proxyAuthenticatedUserFileRequest,
   proxyAuthenticatedUserRequest,
 } from "@/lib/api/auth-bff";
 
@@ -33,7 +34,13 @@ function isAllowedPath(path: string[], method: string): boolean {
   }
 
   if (method === "GET") {
-    return path.length === 1;
+    return (
+      path.length === 1 ||
+      (path.length === 4 &&
+        path[1] === "payment-evidence" &&
+        /^[1-9]\d*$/.test(path[2]) &&
+        path[3] === "receipt")
+    );
   }
 
   if (method === "POST") {
@@ -69,11 +76,11 @@ function buildBackendPath(path: string[]): string {
 }
 
 /**
- * Retrieves one bulk order request.
+ * Retrieves one request or its private payment receipt.
  *
  * @param request - Incoming details request.
  * @param context - Dynamic route parameters.
- * @returns Backend response with its original HTTP status.
+ * @returns Backend response.
  */
 export async function GET(
   request: NextRequest,
@@ -89,6 +96,10 @@ export async function GET(
       },
       { status: 404 },
     );
+  }
+
+  if (path.length === 4) {
+    return proxyAuthenticatedUserFileRequest(buildBackendPath(path));
   }
 
   return proxyAuthenticatedUserRequest(
@@ -139,13 +150,6 @@ export async function POST(
 
 /**
  * Reviews payment evidence or updates a bulk order request status.
- *
- * Supported operations:
- * - Confirm a request.
- * - Reject a request.
- * - Register shipment.
- * - Confirm delivery.
- * - Review payment evidence.
  *
  * @param request - Incoming administrative update request.
  * @param context - Dynamic route parameters.

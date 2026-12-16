@@ -20,51 +20,30 @@ import {
 import BulkOrderEvidenceInfo from "./BulkOrderEvidenceInfo";
 
 type BulkOrderPaymentEvidenceCardProps = {
+  requestId: number;
   evidence: BulkOrderRequestPaymentEvidence;
-  mediaBaseUrl: string;
   reviewing: boolean;
   canReviewEvidence: boolean;
   onReview: (evidenceId: number, status: "VERIFIED" | "REJECTED") => void;
 };
 
 /**
- * Resolves a stored media path to its public image URL.
- *
- * @param path - Relative media path or absolute URL.
- * @param mediaBaseUrl - Public backend static directory URL.
- * @returns Resolved receipt image URL.
- */
-function getReceiptImageUrl(path: string, mediaBaseUrl: string): string {
-  if (/^https?:\/\//i.test(path)) {
-    return path;
-  }
-
-  if (!mediaBaseUrl) {
-    return path;
-  }
-
-  const normalizedPath = path.replace(/^\/+/, "").replace(/^static\//, "");
-
-  return new URL(normalizedPath, mediaBaseUrl).toString();
-}
-
-/**
  * Displays payment evidence and its independent review controls.
  *
- * @param props - Evidence record, media URL, and review handlers.
+ * @param props - Request identifier, evidence record, and review handlers.
  * @returns Payment evidence card.
  */
 export default function BulkOrderPaymentEvidenceCard({
+  requestId,
   evidence,
-  mediaBaseUrl,
   reviewing,
   onReview,
   canReviewEvidence,
 }: BulkOrderPaymentEvidenceCardProps) {
   const canReview = canReviewEvidence && evidence.status === "PENDING";
 
-  const receiptUrl = evidence.receiptMedia?.path
-    ? getReceiptImageUrl(evidence.receiptMedia.path, mediaBaseUrl)
+  const receiptUrl = evidence.receiptMediaId
+    ? `/api/admin/bulk-order-requests/${requestId}/payment-evidence/${evidence.id}/receipt`
     : "";
 
   const submitterName = [

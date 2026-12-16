@@ -188,8 +188,8 @@ export default function BulkOrderRequestDetails({
             {request.paymentEvidences.map((evidence) => (
               <BulkOrderPaymentEvidenceCard
                 key={evidence.id}
+                requestId={request.id}
                 evidence={evidence}
-                mediaBaseUrl={mediaBaseUrl}
                 reviewing={reviewEvidence.isPending}
                 onReview={handleEvidenceReview}
                 canReviewEvidence={canUpdateRequest}

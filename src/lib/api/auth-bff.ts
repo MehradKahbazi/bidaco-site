@@ -386,3 +386,64 @@ export async function proxyAuthenticatedUserRequest(
     return errorResponse("ارتباط با سرور برقرار نشد", 502);
   }
 }
+
+/**
+ * Proxies an authenticated private file response without parsing its body.
+ *
+ * The backend response stream is forwarded directly to the browser.
+ * Only safe response headers required to render the file are exposed.
+ *
+ * @param path - Backend endpoint path.
+ * @returns Private file response with its original HTTP status.
+ */
+export async function proxyAuthenticatedUserFileRequest(
+  path: string,
+): Promise<NextResponse> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(AUTH_COOKIE_NAME)?.value;
+
+  if (!token) {
+    return errorResponse("احراز هویت انجام نشده است", 401);
+  }
+
+  try {
+    const response = await fetch(backendUrl(path), {
+      method: "GET",
+      headers: {
+        Accept: "image/*",
+        Authorization: `Bearer ${token}`,
+      },
+      cache: "no-store",
+    });
+
+    if (response.status === 401) {
+      await clearAuthCookie();
+    }
+
+    const headers = new Headers();
+
+    for (const headerName of [
+      "content-type",
+      "content-length",
+      "content-disposition",
+      "cache-control",
+      "x-content-type-options",
+    ]) {
+      const value = response.headers.get(headerName);
+
+      if (value) {
+        headers.set(headerName, value);
+      }
+    }
+
+    headers.set("Cache-Control", "private, no-store, max-age=0");
+    headers.set("X-Content-Type-Options", "nosniff");
+
+    return new NextResponse(response.body, {
+      status: response.status,
+      headers,
+    });
+  } catch {
+    return errorResponse("دریافت تصویر رسید با خطا مواجه شد", 502);
+  }
+}

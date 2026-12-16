@@ -3,8 +3,8 @@ import { FileImage, Hash } from "lucide-react";
 import type { CustomerBulkOrderPaymentEvidence } from "../types/bulk-order-request.types";
 
 type Props = {
+  requestId: number;
   evidence: CustomerBulkOrderPaymentEvidence;
-  mediaBaseUrl: string;
 };
 
 /**
@@ -21,31 +21,14 @@ function formatDate(value: string): string {
 }
 
 /**
- * Resolves a stored media path to its public image URL.
- *
- * @param path - Relative media path.
- * @param mediaBaseUrl - Public static media base URL.
- * @returns Receipt image URL.
- */
-function getReceiptUrl(path: string, mediaBaseUrl: string): string {
-  if (/^https?:\/\//i.test(path)) return path;
-  if (!mediaBaseUrl) return path;
-
-  return new URL(
-    path.replace(/^\/+/, "").replace(/^static\//, ""),
-    mediaBaseUrl,
-  ).toString();
-}
-
-/**
  * Displays one payment evidence record submitted by the customer or admin.
  *
- * @param props - Evidence and media URL.
+ * @param props - Request identifier and evidence record.
  * @returns Payment evidence card.
  */
 export default function BulkOrderPaymentEvidenceItem({
+  requestId,
   evidence,
-  mediaBaseUrl,
 }: Props) {
   const statusText =
     evidence.status === "VERIFIED"
@@ -61,8 +44,8 @@ export default function BulkOrderPaymentEvidenceItem({
         ? "bg-red-50 text-red-700"
         : "bg-amber-50 text-amber-700";
 
-  const receiptUrl = evidence.receiptMedia?.path
-    ? getReceiptUrl(evidence.receiptMedia.path, mediaBaseUrl)
+  const receiptUrl = evidence.receiptMediaId
+    ? `/api/bulk-order-requests/${requestId}/payment-evidence/${evidence.id}/receipt`
     : "";
 
   return (

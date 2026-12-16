@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import {
   isSameOriginRequest,
+  proxyAuthenticatedUserFileRequest,
   proxyAuthenticatedUserRequest,
 } from "@/lib/api/auth-bff";
 
@@ -22,23 +23,30 @@ type RouteContext = {
  */
 function isAllowedPath(path: string[], method: string): boolean {
   if (method === "GET") {
-    return path.length === 1 && /^\d+$/.test(path[0]);
+    return (
+      (path.length === 1 && /^[1-9]\d*$/.test(path[0])) ||
+      (path.length === 4 &&
+        /^[1-9]\d*$/.test(path[0]) &&
+        path[1] === "payment-evidence" &&
+        /^[1-9]\d*$/.test(path[2]) &&
+        path[3] === "receipt")
+    );
   }
 
   return (
     method === "POST" &&
     ((path.length === 2 &&
-      /^\d+$/.test(path[0]) &&
+      /^[1-9]\d*$/.test(path[0]) &&
       path[1] === "payment-evidence") ||
       (path.length === 3 &&
-        /^\d+$/.test(path[0]) &&
+        /^[1-9]\d*$/.test(path[0]) &&
         path[1] === "payment-evidence" &&
         path[2] === "receipt"))
   );
 }
 
 /**
- * Retrieves one bulk order request owned by the authenticated customer.
+ * Retrieves one bulk order request or its private payment receipt.
  *
  * @param request - Incoming request.
  * @param context - Dynamic route parameters.
@@ -54,6 +62,12 @@ export async function GET(
     return NextResponse.json(
       { success: false, message: "مسیر درخواست معتبر نیست" },
       { status: 404 },
+    );
+  }
+
+  if (path.length === 4) {
+    return proxyAuthenticatedUserFileRequest(
+      `/bulk-order-requests/${path.join("/")}`,
     );
   }
 

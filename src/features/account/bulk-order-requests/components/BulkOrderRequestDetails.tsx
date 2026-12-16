@@ -58,7 +58,10 @@ function formatDate(value: string): string {
 export default function BulkOrderRequestDetails({
   requestId,
   mediaBaseUrl,
-}: Props) {
+}: {
+  requestId: number;
+  mediaBaseUrl: string;
+}) {
   const query = useMyBulkOrderRequest(requestId);
   const [showEvidenceForm, setShowEvidenceForm] = useState(false);
 
@@ -208,8 +211,8 @@ export default function BulkOrderRequestDetails({
             {request.paymentEvidences.map((evidence) => (
               <BulkOrderPaymentEvidenceItem
                 key={evidence.id}
+                requestId={request.id}
                 evidence={evidence}
-                mediaBaseUrl={mediaBaseUrl}
               />
             ))}
           </div>
