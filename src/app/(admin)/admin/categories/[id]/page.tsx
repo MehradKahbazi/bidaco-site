@@ -36,6 +36,7 @@ function getMediaBaseUrl(): string {
 export default async function EditCategoryPage({
   params,
 }: EditCategoryPageProps) {
+  await requireAdminPermission("categories.read");
   await requireAdminPermission("categories.update");
 
   const { id } = await params;

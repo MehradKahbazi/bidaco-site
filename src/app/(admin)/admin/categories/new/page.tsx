@@ -20,6 +20,7 @@ function getMediaBaseUrl(): string {
  * Renders the category creation page.
  */
 export default async function NewCategoryPage() {
+  await requireAdminPermission("categories.read");
   await requireAdminPermission("categories.create");
 
   return <CategoryForm mediaBaseUrl={getMediaBaseUrl()} />;

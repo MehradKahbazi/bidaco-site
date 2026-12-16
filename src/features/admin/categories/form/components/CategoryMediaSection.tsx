@@ -2,6 +2,8 @@
 
 import { ImagePlus, LoaderCircle, Upload } from "lucide-react";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
+
 import type {
   CategoryFormValues,
   UpdateCategoryFormField,
@@ -30,7 +32,6 @@ function getCategoryImageUrl(path: string, mediaBaseUrl: string): string {
     return path;
   }
 
-  // Preserve existing root-relative public image paths.
   if (path.startsWith("/") && !path.startsWith("/media/")) {
     return path;
   }
@@ -57,6 +58,8 @@ export default function CategoryMediaSection({
   uploading,
   uploadMedia,
 }: CategoryMediaSectionProps) {
+  const canUploadMedia = useAdminPermission("media.create");
+
   const imageUrl = values.image
     ? getCategoryImageUrl(values.image, mediaBaseUrl)
     : "";
@@ -66,31 +69,33 @@ export default function CategoryMediaSection({
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-bold text-gray-800">تصویر دسته‌بندی</h2>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#dce8d6] px-3 py-2 text-xs font-medium text-[#315b3d] transition hover:bg-[#edf4e9] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-          {uploading ? (
-            <LoaderCircle size={15} className="animate-spin" />
-          ) : (
-            <Upload size={15} />
-          )}
+        {canUploadMedia && (
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#dce8d6] px-3 py-2 text-xs font-medium text-[#315b3d] transition hover:bg-[#edf4e9] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+            {uploading ? (
+              <LoaderCircle size={15} className="animate-spin" />
+            ) : (
+              <Upload size={15} />
+            )}
 
-          {uploading ? "در حال آپلود..." : "آپلود تصویر"}
+            {uploading ? "در حال آپلود..." : "آپلود تصویر"}
 
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            className="hidden"
-            disabled={uploading}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
 
-              if (file) {
-                void uploadMedia(file);
-              }
+                if (file) {
+                  void uploadMedia(file);
+                }
 
-              event.currentTarget.value = "";
-            }}
-          />
-        </label>
+                event.currentTarget.value = "";
+              }}
+            />
+          </label>
+        )}
       </div>
 
       <label
