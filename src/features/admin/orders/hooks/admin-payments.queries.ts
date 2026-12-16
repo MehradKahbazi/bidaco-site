@@ -17,13 +17,14 @@ export const adminPaymentKeys = {
  * Retrieves payment attempts and transaction histories for an order.
  *
  * @param orderId - Order identifier.
+ * @param enabled - Whether the current user can access payment history.
  * @returns React Query result containing administrative payments.
  */
-export function useAdminOrderPayments(orderId: number) {
+export function useAdminOrderPayments(orderId: number, enabled = true) {
   return useQuery({
     queryKey: adminPaymentKeys.order(orderId),
     queryFn: () => getAdminOrderPayments(orderId),
-    enabled: Number.isSafeInteger(orderId) && orderId > 0,
+    enabled: enabled && Number.isSafeInteger(orderId) && orderId > 0,
     staleTime: 15 * 1000,
     retry: false,
   });

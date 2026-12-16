@@ -29,10 +29,6 @@ import { useAdminPermission } from "../../contexts/AdminPermissionsContext";
  * @param props - Request identifier and public media base URL.
  * @returns Request details, delivery information, payment evidence,
  * and administrative decision controls.
- *
- * @remarks
- * Evidence is reviewed independently from the parent request.
- * Final confirmation is handled by the dedicated decision panel.
  */
 export default function BulkOrderRequestDetails({
   requestId,
@@ -51,8 +47,10 @@ export default function BulkOrderRequestDetails({
   } = useAdminBulkOrderRequest(requestId);
 
   const reviewEvidence = useReviewAdminBulkOrderPaymentEvidence();
+
   const canUpdateRequest = useAdminPermission("bulk-order-requests.update");
-  const canUpdatePayments = useAdminPermission("payments.update");
+
+  const canCreateEvidence = useAdminPermission("bulk-order-requests.create");
 
   /**
    * Sends an independent review decision for one payment evidence.
@@ -65,7 +63,7 @@ export default function BulkOrderRequestDetails({
     evidenceId: number,
     status: "VERIFIED" | "REJECTED",
   ): void {
-    if (!canUpdatePayments) {
+    if (!canUpdateRequest) {
       return;
     }
 
@@ -194,14 +192,14 @@ export default function BulkOrderRequestDetails({
                 mediaBaseUrl={mediaBaseUrl}
                 reviewing={reviewEvidence.isPending}
                 onReview={handleEvidenceReview}
-                canReviewEvidence={canUpdatePayments}
+                canReviewEvidence={canUpdateRequest}
               />
             ))}
           </div>
         )}
       </section>
 
-      {canUpdatePayments && canSubmitEvidence && (
+      {canCreateEvidence && canSubmitEvidence && (
         <BulkOrderPaymentEvidenceForm
           requestId={request.id}
           mediaBaseUrl={mediaBaseUrl}

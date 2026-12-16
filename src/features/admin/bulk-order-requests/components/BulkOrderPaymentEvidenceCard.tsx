@@ -53,11 +53,6 @@ function getReceiptImageUrl(path: string, mediaBaseUrl: string): string {
  *
  * @param props - Evidence record, media URL, and review handlers.
  * @returns Payment evidence card.
- *
- * @remarks
- * Only PENDING evidence can be reviewed.
- * Reviewing evidence does not confirm the parent request.
- * Submitter and reviewer information are displayed independently.
  */
 export default function BulkOrderPaymentEvidenceCard({
   evidence,
