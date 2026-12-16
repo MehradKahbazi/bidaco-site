@@ -1,5 +1,7 @@
 import { ImagePlus, LoaderCircle, Trash2, Upload } from "lucide-react";
 
+import { useAdminPermission } from "@/features/admin/contexts/AdminPermissionsContext";
+
 import type { MediaFormValue } from "../types/product-form.types";
 
 type ProductMediaSectionProps = {
@@ -14,6 +16,9 @@ type ProductMediaSectionProps = {
 /**
  * Renders product media uploads and image assignment controls.
  *
+ * Uploading new files requires media.create permission.
+ * Updating image assignments remains protected by product permissions.
+ *
  * @param props - Media collection and media management handlers.
  * @returns Product media section.
  */
@@ -25,6 +30,8 @@ export default function ProductMediaSection({
   setPrimaryMedia,
   updateMediaAlt,
 }: ProductMediaSectionProps) {
+  const canUploadMedia = useAdminPermission("media.create");
+
   return (
     <section className="rounded-2xl border border-[#eae9e3] bg-white p-5 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -35,29 +42,37 @@ export default function ProductMediaSection({
           </p>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#dce8d6] px-3 py-2 text-xs font-medium text-[#315b3d] hover:bg-[#edf4e9]">
-          {uploading ? (
-            <LoaderCircle size={15} className="animate-spin" />
-          ) : (
-            <Upload size={15} />
-          )}
-          آپلود تصویر
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            className="hidden"
-            disabled={uploading}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
+        {canUploadMedia && (
+          <label
+            className={`inline-flex items-center gap-2 rounded-lg border border-[#dce8d6] px-3 py-2 text-xs font-medium text-[#315b3d] ${
+              uploading
+                ? "cursor-not-allowed opacity-60"
+                : "cursor-pointer hover:bg-[#edf4e9]"
+            }`}
+          >
+            {uploading ? (
+              <LoaderCircle size={15} className="animate-spin" />
+            ) : (
+              <Upload size={15} />
+            )}
+            آپلود تصویر
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              className="hidden"
+              disabled={uploading}
+              onChange={(event) => {
+                const file = event.target.files?.[0];
 
-              if (file) {
-                void uploadMedia(file);
-              }
+                if (file) {
+                  void uploadMedia(file);
+                }
 
-              event.currentTarget.value = "";
-            }}
-          />
-        </label>
+                event.currentTarget.value = "";
+              }}
+            />
+          </label>
+        )}
       </div>
 
       {media.length === 0 ? (
