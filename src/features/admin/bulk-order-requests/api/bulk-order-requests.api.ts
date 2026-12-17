@@ -74,10 +74,6 @@ export async function addAdminBulkOrderPaymentEvidence(
     formData.append("description", payload.description);
   }
 
-  if (payload.receiptMediaId) {
-    formData.append("receiptMediaId", String(payload.receiptMediaId));
-  }
-
   if (payload.receiptFile) {
     formData.append("file", payload.receiptFile);
   }

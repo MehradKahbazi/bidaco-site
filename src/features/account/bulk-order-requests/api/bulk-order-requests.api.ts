@@ -4,7 +4,6 @@ import type {
   CustomerBulkOrderApiResponse,
   CustomerBulkOrderRequest,
   SubmitCustomerBulkOrderEvidencePayload,
-  UploadedCustomerReceipt,
 } from "../types/bulk-order-request.types";
 
 /**
@@ -71,10 +70,6 @@ export async function submitMyBulkOrderPaymentEvidence(
     formData.append("description", payload.description);
   }
 
-  if (payload.receiptMediaId) {
-    formData.append("receiptMediaId", String(payload.receiptMediaId));
-  }
-
   if (payload.receiptFile) {
     formData.append("file", payload.receiptFile);
   }
@@ -88,45 +83,6 @@ export async function submitMyBulkOrderPaymentEvidence(
   );
 
   return response.data;
-}
-
-/**
- * Uploads a receipt image through the customer-specific endpoint.
- *
- * @param requestId - Request identifier.
- * @param file - Receipt image.
- * @returns Uploaded media information.
- */
-export async function uploadMyBulkOrderReceipt(
-  requestId: number,
-  file: File,
-): Promise<UploadedCustomerReceipt> {
-  const formData = new FormData();
-  formData.append("file", file);
-
-  const response = await fetch(
-    `/api/bulk-order-requests/${requestId}/payment-evidence/receipt`,
-    {
-      method: "POST",
-      credentials: "same-origin",
-      body: formData,
-    },
-  );
-
-  const result = (await response.json().catch(() => null)) as
-    | CustomerBulkOrderApiResponse<UploadedCustomerReceipt>
-    | { message?: string }
-    | null;
-
-  if (!response.ok || !result || !("data" in result) || !result.data?.id) {
-    throw new Error(
-      result && "message" in result && result.message
-        ? result.message
-        : "آپلود تصویر رسید با خطا مواجه شد.",
-    );
-  }
-
-  return result.data;
 }
 
 /**

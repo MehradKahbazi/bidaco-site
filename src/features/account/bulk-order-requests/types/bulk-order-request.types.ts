@@ -81,11 +81,5 @@ export interface CustomerBulkOrderApiResponse<T> {
 
 export interface SubmitCustomerBulkOrderEvidencePayload {
   trackingNumber?: string;
-  receiptMediaId?: number;
   description?: string;
-}
-
-export interface UploadedCustomerReceipt {
-  id: number;
-  path: string;
 }

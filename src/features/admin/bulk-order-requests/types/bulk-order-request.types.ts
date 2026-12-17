@@ -127,7 +127,6 @@ export interface BulkOrderRequestApiResponse<T> {
  */
 export interface CreateBulkOrderPaymentEvidencePayload {
   trackingNumber?: string;
-  receiptMediaId?: number;
   description?: string;
 }
 
