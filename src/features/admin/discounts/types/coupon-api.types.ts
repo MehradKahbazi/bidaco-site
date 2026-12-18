@@ -12,7 +12,6 @@ export type CouponApplicability = "RETAIL" | "BULK" | "BOTH";
  * Product assignment returned by the administrative coupon API.
  */
 export interface CouponProductAssignment {
-  id: number;
   productId: number;
   product?: {
     id: number;
@@ -24,7 +23,6 @@ export interface CouponProductAssignment {
  * Category assignment returned by the administrative coupon API.
  */
 export interface CouponCategoryAssignment {
-  id: number;
   categoryId: number;
   category?: {
     id: number;
