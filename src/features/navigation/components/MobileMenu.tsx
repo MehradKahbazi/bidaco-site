@@ -3,17 +3,10 @@
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import {
-  X,
-  Search,
-  UserRound,
-  ChevronLeft,
-  PackageSearch,
-  Headset,
-  FileText,
-  ShoppingBag,
-  LogIn,
-} from "lucide-react";
+import { X, Search, UserRound, ChevronLeft, LogIn } from "lucide-react";
+
+import { usePublicMenu } from "@/features/admin/menus/hooks/use-admin-menus";
+import PublicMenuLink from "./PublicMenuLink";
 
 type MobileMenuProps = {
   isOpen: boolean;
@@ -26,30 +19,22 @@ const getSnapshot = () => true;
 
 const getServerSnapshot = () => false;
 
+/**
+ * Renders the mobile navigation drawer with dynamically managed menu items.
+ *
+ * Account access and product search remain available independently
+ * of the configurable header navigation.
+ */
 export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
   const mounted = useSyncExternalStore(
     subscribe,
     getSnapshot,
     getServerSnapshot,
   );
+
+  const { data: menuItems = [], isPending, isError } = usePublicMenu("header");
+
   if (!mounted) return null;
-  //   useEffect(() => {
-  //     if (!isOpen) return;
-
-  //     const previousOverflow = document.body.style.overflow;
-
-  //     const handleKeyDown = (event: KeyboardEvent) => {
-  //       if (event.key === "Escape") onClose();
-  //     };
-
-  //     document.body.style.overflow = "hidden";
-  //     document.addEventListener("keydown", handleKeyDown);
-
-  //     return () => {
-  //       document.body.style.overflow = previousOverflow;
-  //       document.removeEventListener("keydown", handleKeyDown);
-  //     };
-  //   }, [isOpen, onClose]);
 
   return createPortal(
     <div
@@ -77,7 +62,7 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        {/* Header */}
+        {/* Drawer header */}
         <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-5 py-4">
           <Link
             href="/"
@@ -101,12 +86,12 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
           </button>
         </div>
 
-        {/* Scrollable content */}
+        {/* Scrollable drawer content */}
         <div
           inert={!isOpen}
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5"
         >
-          {/* Search */}
+          {/* Product search */}
           <form
             action="/search"
             method="GET"
@@ -123,9 +108,9 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
             />
           </form>
 
-          {/* Account */}
+          {/* Customer account access */}
           <Link
-            href="/login"
+            href="/account"
             onClick={onClose}
             className="mt-5 flex items-center gap-3 rounded-2xl border border-amber-100 bg-amber-50 p-4"
           >
@@ -138,77 +123,65 @@ export default function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
                 حساب کاربری
               </span>
               <span className="mt-1 block text-xs text-gray-500">
-                وارد شوید یا ثبت‌نام کنید
+                مشاهده حساب و سفارش‌ها
               </span>
             </span>
 
             <ChevronLeft size={18} className="text-gray-400" />
           </Link>
 
-          {/* Categories */}
+          {/* Dynamic public header navigation */}
           <div className="mt-7">
             <h2 className="mb-3 text-xs font-bold tracking-wide text-gray-400">
-              دسته‌بندی محصولات
+              منوی فروشگاه
             </h2>
 
-            <Link
-              href="/categories"
-              onClick={onClose}
-              className="flex min-h-14 items-center justify-between rounded-xl bg-[#edf4e9] px-4 text-sm font-semibold text-[#123f35] transition hover:bg-[#e4eddf]"
-            >
-              <span>مشاهده همه دسته‌بندی‌ها</span>
+            {isPending && (
+              <p className="py-3 text-sm text-gray-400">
+                در حال بارگذاری منو...
+              </p>
+            )}
 
-              <ChevronLeft size={18} />
-            </Link>
-          </div>
+            {isError && (
+              <p className="py-3 text-sm text-red-500">
+                دریافت منوی فروشگاه با خطا مواجه شد.
+              </p>
+            )}
 
-          {/* Quick links */}
-          <div className="mt-7">
-            <h2 className="mb-3 text-xs font-bold tracking-wide text-gray-400">
-              دسترسی سریع
-            </h2>
+            {!isPending && !isError && menuItems.length === 0 && (
+              <p className="py-3 text-sm text-gray-400">
+                در حال حاضر منویی ثبت نشده است.
+              </p>
+            )}
 
-            <div className="space-y-1">
-              <Link
-                href="/products"
-                onClick={onClose}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
-              >
-                <ShoppingBag size={19} className="text-gray-400" />
-                همه محصولات
-              </Link>
+            <div className="space-y-2">
+              {menuItems.map((item) => (
+                <div key={item.id}>
+                  <PublicMenuLink
+                    item={item}
+                    onClick={onClose}
+                    className="flex min-h-12 items-center justify-between rounded-xl bg-[#edf4e9] px-4 text-sm font-semibold text-[#123f35] transition hover:bg-[#e4eddf]"
+                  />
 
-              <Link
-                href="/orders/track"
-                onClick={onClose}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
-              >
-                <PackageSearch size={19} className="text-gray-400" />
-                پیگیری سفارش
-              </Link>
-
-              <Link
-                href="/contact"
-                onClick={onClose}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
-              >
-                <Headset size={19} className="text-gray-400" />
-                تماس با ما
-              </Link>
-
-              <Link
-                href="/about"
-                onClick={onClose}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
-              >
-                <FileText size={19} className="text-gray-400" />
-                درباره ما
-              </Link>
+                  {item.children.length > 0 && (
+                    <div className="mr-3 mt-1 space-y-1 border-r border-[#eae9e3] pr-3">
+                      {item.children.map((child) => (
+                        <PublicMenuLink
+                          key={child.id}
+                          item={child}
+                          onClick={onClose}
+                          className="block rounded-lg px-3 py-2.5 text-sm text-gray-600 transition hover:bg-gray-50 hover:text-[#123f35]"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Footer */}
+        {/* Drawer footer */}
         <div className="shrink-0 border-t border-gray-100 bg-gray-50 px-5 py-4">
           <Link
             href="/login"

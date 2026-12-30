@@ -1,41 +1,41 @@
-import Link from "next/link";
+"use client";
 
-const groups = [
-  {
-    title: "راهنمای مشتریان",
-    links: [
-      { title: "سوالات متداول", href: "/faq" },
-      { title: "شرایط و قوانین", href: "/terms" },
-      { title: "حریم خصوصی", href: "/privacy" },
-      { title: "راهنمای خرید", href: "/guide" },
-    ],
-  },
-  {
-    title: "دسترسی سریع",
-    links: [
-      { title: "محصولات", href: "#products" },
-      { title: "دسته‌بندی‌ها", href: "#categories" },
-      { title: "درباره ما", href: "#about" },
-      { title: "تماس با ما", href: "#contact" },
-    ],
-  },
-];
+import { usePublicMenu } from "@/features/admin/menus/hooks/use-admin-menus";
+import PublicMenuLink from "@/features/navigation/components/PublicMenuLink";
 
+/**
+ * Renders footer navigation groups from the active public footer menu.
+ */
 export default function FooterLinks() {
+  const { data: items = [] } = usePublicMenu("footer");
+
   return (
     <>
-      {groups.map((group) => (
+      {items.map((item) => (
         <div
-          key={group.title}
+          key={item.id}
           className="flex flex-col items-start gap-2 text-[14px]"
         >
-          <h3 className="mb-1 text-base font-bold">{group.title}</h3>
+          {item.children.length > 0 ? (
+            <>
+              <h3 className="mb-1 text-base font-bold">
+                <PublicMenuLink item={item} />
+              </h3>
 
-          {group.links.map((link) => (
-            <Link key={link.title} href={link.href}>
-              {link.title}
-            </Link>
-          ))}
+              {item.children.map((child) => (
+                <PublicMenuLink
+                  key={child.id}
+                  item={child}
+                  className="transition-colors hover:text-white"
+                />
+              ))}
+            </>
+          ) : (
+            <PublicMenuLink
+              item={item}
+              className="text-base font-bold transition-colors hover:text-white"
+            />
+          )}
         </div>
       ))}
     </>
