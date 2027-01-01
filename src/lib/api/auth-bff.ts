@@ -114,6 +114,45 @@ export async function proxyPublicAuthRequest(
 }
 
 /**
+ * Proxies a public storefront request to the backend without requiring
+ * an authenticated user session.
+ *
+ * @param request - Incoming Next.js request.
+ * @param path - Backend endpoint path, including optional query parameters.
+ * @returns Backend response with its original HTTP status.
+ */
+export async function proxyPublicRequest(
+  request: NextRequest,
+  path: string,
+): Promise<NextResponse> {
+  if (!["GET", "HEAD"].includes(request.method)) {
+    return errorResponse("متد درخواست پشتیبانی نمی‌شود", 405);
+  }
+
+  try {
+    const response = await fetch(backendUrl(path), {
+      method: request.method,
+      headers: {
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+
+    const result = await response.json().catch(() => null);
+
+    if (result === null) {
+      return errorResponse("پاسخ معتبری از سرور دریافت نشد", response.status);
+    }
+
+    return NextResponse.json(result, {
+      status: response.status,
+    });
+  } catch {
+    return errorResponse("ارتباط با سرور برقرار نشد", 502);
+  }
+}
+
+/**
  * Stores the access token in an HttpOnly authentication cookie.
  *
  * @param accessToken - JWT access token returned by the backend.
