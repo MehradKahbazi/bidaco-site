@@ -36,8 +36,12 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
   const [sortOrder, setSortOrder] = useState(
     String(initialData?.sortOrder ?? 1),
   );
-  const [startDate, setStartDate] = useState(initialData?.startDate ?? "");
-  const [endDate, setEndDate] = useState(initialData?.endDate ?? "");
+  const [startDate, setStartDate] = useState(
+    initialData?.startsAt?.slice(0, 10) ?? "",
+  );
+  const [endDate, setEndDate] = useState(
+    initialData?.endsAt?.slice(0, 10) ?? "",
+  );
   const [notice, setNotice] = useState("");
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

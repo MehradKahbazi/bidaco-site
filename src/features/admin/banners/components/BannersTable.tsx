@@ -30,7 +30,7 @@ export default function BannersTable() {
         const matchesSearch =
           !query ||
           banner.title.toLowerCase().includes(query) ||
-          banner.description.toLowerCase().includes(query);
+          (banner.description?.toLowerCase().includes(query) ?? false);
 
         const matchesStatus =
           statusFilter === "all" || banner.status === statusFilter;
@@ -51,7 +51,7 @@ export default function BannersTable() {
     (banner) => banner.status === "scheduled",
   ).length;
 
-  const toggleStatus = (id: string) => {
+  const toggleStatus = (id: number) => {
     setBanners((current) =>
       current.map((banner) =>
         banner.id === id
@@ -197,7 +197,13 @@ export default function BannersTable() {
                   </td>
 
                   <td className="px-5 py-4 text-xs text-gray-500" dir="ltr">
-                    {banner.startDate} تا {banner.endDate}
+                    {banner.startsAt
+                      ? new Date(banner.startsAt).toLocaleDateString("fa-IR")
+                      : "بدون محدودیت"}{" "}
+                    تا{" "}
+                    {banner.endsAt
+                      ? new Date(banner.endsAt).toLocaleDateString("fa-IR")
+                      : "بدون محدودیت"}
                   </td>
 
                   <td className="px-5 py-4">
@@ -207,7 +213,7 @@ export default function BannersTable() {
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-1">
                       <a
-                        href={banner.link}
+                        href={banner.link ?? undefined}
                         target="_blank"
                         rel="noreferrer"
                         title="مشاهده لینک مقصد"

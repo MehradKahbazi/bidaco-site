@@ -15,11 +15,16 @@ type PageProps = {
  * @returns Banner editing form.
  */
 export default async function EditBannerPage({ params }: PageProps) {
-  await requireAdminPermission("media.read");
+  await requireAdminPermission("banners.read");
 
   const { id } = await params;
+  const bannerId = Number(id);
 
-  const banner = mockBanners.find((item) => item.id === id);
+  if (!Number.isInteger(bannerId) || bannerId <= 0) {
+    notFound();
+  }
+
+  const banner = mockBanners.find((item) => item.id === bannerId);
 
   if (!banner) {
     notFound();
