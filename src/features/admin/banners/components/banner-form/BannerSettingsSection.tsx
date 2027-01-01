@@ -47,7 +47,7 @@ export default function BannerSettingsSection({
         <FormField label="ترتیب نمایش">
           <input
             type="number"
-            min="1"
+            min="0"
             step="1"
             value={sortOrder}
             onChange={(event) => onSortOrderChange(event.target.value)}
