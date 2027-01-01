@@ -13,11 +13,21 @@ import type {
 
 import BannerBasicInfoSection from "./banner-form/BannerBasicInfoSection";
 import BannerImagesSection from "./banner-form/BannerImagesSection";
+import type { BannerImageTarget } from "./banner-form/BannerImagesSection";
 import BannerSettingsSection from "./banner-form/BannerSettingsSection";
 import BannerScheduleSection from "./banner-form/BannerScheduleSection";
 import BannerPreview from "./banner-form/BannerPreview";
 import BannerFormNotice from "./banner-form/BannerFormNotice";
 import BannerFormActions from "./banner-form/BannerFormActions";
+
+type MediaUploadEnvelope = {
+  success?: boolean;
+  data?: {
+    id?: number;
+    path?: string;
+  };
+  message?: string;
+};
 
 /**
  * Defines the properties required to create or edit a banner.
@@ -28,7 +38,13 @@ type BannerFormProps = {
 };
 
 /**
- * Manages banner form state, validation, and section composition.
+ * Manages banner form state, media uploads, validation, and section composition.
+ *
+ * Desktop and mobile images are uploaded independently. Their media IDs are
+ * retained separately because the backend expects media record identifiers.
+ *
+ * @param props - Form mode and optional existing banner data.
+ * @returns The complete banner administration form.
  */
 export default function BannerForm({ mode, initialData }: BannerFormProps) {
   const [title, setTitle] = useState(initialData?.title ?? "");
@@ -41,6 +57,14 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
   const [mobileImage, setMobileImage] = useState(
     initialData?.mobileImage ?? "",
   );
+  const [desktopMediaId, setDesktopMediaId] = useState<number | null>(
+    initialData?.desktopMediaId ?? null,
+  );
+  const [mobileMediaId, setMobileMediaId] = useState<number | null>(
+    initialData?.mobileMediaId ?? null,
+  );
+  const [uploadingTarget, setUploadingTarget] =
+    useState<BannerImageTarget | null>(null);
   const [link, setLink] = useState(initialData?.link ?? "");
   const [placement, setPlacement] = useState<BannerPlacement>(
     initialData?.placement ?? "hero",
@@ -49,7 +73,7 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
     initialData?.status ?? "inactive",
   );
   const [sortOrder, setSortOrder] = useState(
-    String(initialData?.sortOrder ?? 1),
+    String(initialData?.sortOrder ?? 0),
   );
   const [startDate, setStartDate] = useState(
     initialData?.startsAt?.slice(0, 10) ?? "",
@@ -60,23 +84,90 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
   const [notice, setNotice] = useState("");
 
   /**
-   * Validates the form and displays the current mock submission result.
+   * Uploads one image and stores its returned media identifier and path.
+   *
+   * The upload uses the existing same-origin media proxy, matching the
+   * established product media upload flow.
+   *
+   * @param target - Banner image slot being updated.
+   * @param file - Image selected by the administrator.
+   */
+  const handleImageUpload = async (
+    target: BannerImageTarget,
+    file: File,
+  ): Promise<void> => {
+    setUploadingTarget(target);
+    setNotice("");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const response = await fetch("/api/admin/media/upload", {
+        method: "POST",
+        credentials: "same-origin",
+        body: formData,
+      });
+
+      const result = (await response
+        .json()
+        .catch(() => null)) as MediaUploadEnvelope | null;
+
+      const mediaId = result?.data?.id;
+      const mediaPath = result?.data?.path;
+
+      if (
+        !response.ok ||
+        !Number.isInteger(mediaId) ||
+        !mediaId ||
+        typeof mediaPath !== "string" ||
+        !mediaPath.trim()
+      ) {
+        throw new Error(result?.message ?? "آپلود تصویر با خطا مواجه شد.");
+      }
+
+      if (target === "desktop") {
+        setDesktopMediaId(mediaId);
+        setDesktopImage(mediaPath);
+      } else {
+        setMobileMediaId(mediaId);
+        setMobileImage(mediaPath);
+      }
+
+      setNotice("تصویر با موفقیت آپلود شد.");
+    } catch (uploadError) {
+      setNotice(
+        uploadError instanceof Error
+          ? uploadError.message
+          : "آپلود تصویر با خطا مواجه شد.",
+      );
+    } finally {
+      setUploadingTarget(null);
+    }
+  };
+
+  /**
+   * Validates the current banner values before submission.
+   *
+   * The final API request is connected in the next integration step.
+   *
+   * @param event - Native form submission event.
    */
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (uploadingTarget !== null) {
+      setNotice("لطفاً تا پایان آپلود تصویر صبر کنید.");
+      return;
+    }
 
     if (!title.trim()) {
       setNotice("عنوان بنر را وارد کنید.");
       return;
     }
 
-    if (!desktopImage.trim()) {
-      setNotice("مسیر تصویر دسکتاپ را وارد کنید.");
-      return;
-    }
-
-    if (!mobileImage.trim()) {
-      setNotice("مسیر تصویر موبایل را وارد کنید.");
+    if (!desktopMediaId || !mobileMediaId) {
+      setNotice("تصویر دسکتاپ و موبایل را انتخاب و آپلود کنید.");
       return;
     }
 
@@ -102,14 +193,13 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
 
     setNotice(
       mode === "create"
-        ? "بنر به‌صورت نمایشی ثبت شد. برای ذخیره دائمی باید API متصل شود."
-        : "تغییرات بنر به‌صورت نمایشی ثبت شد. برای ذخیره دائمی باید API متصل شود.",
+        ? "اطلاعات فرم و تصاویر آماده است. اتصال ذخیره‌سازی در مرحله بعد انجام می‌شود."
+        : "اطلاعات فرم و تصاویر آماده است. اتصال ذخیره‌سازی در مرحله بعد انجام می‌شود.",
     );
   };
 
   return (
     <div className="space-y-6" dir="rtl">
-      {/* Page heading */}
       <div className="flex items-center gap-3">
         <Link
           href="/admin/banners"
@@ -133,7 +223,6 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
         onSubmit={handleSubmit}
         className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_320px]"
       >
-        {/* Main form sections */}
         <div className="space-y-5">
           <BannerBasicInfoSection
             title={title}
@@ -147,8 +236,10 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
           <BannerImagesSection
             desktopImage={desktopImage}
             mobileImage={mobileImage}
-            onDesktopImageChange={setDesktopImage}
-            onMobileImageChange={setMobileImage}
+            desktopMediaId={desktopMediaId}
+            mobileMediaId={mobileMediaId}
+            uploadingTarget={uploadingTarget}
+            onUpload={handleImageUpload}
           />
 
           <BannerPreview
@@ -157,7 +248,6 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
           />
         </div>
 
-        {/* Banner configuration */}
         <aside className="space-y-5">
           <BannerSettingsSection
             placement={placement}
@@ -176,7 +266,6 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
           />
         </aside>
 
-        {/* Submission feedback and actions */}
         <div className="space-y-3 xl:col-span-2">
           <BannerFormNotice message={notice} />
 
