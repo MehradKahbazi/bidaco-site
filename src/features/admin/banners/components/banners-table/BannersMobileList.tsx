@@ -68,7 +68,7 @@ export default function BannersMobileList({
                 onClick={() => onToggleStatus(banner.id)}
                 className="rounded-lg px-2 py-2 text-xs text-gray-500 hover:bg-[#edf4e9]"
               >
-                {banner.status === "active" ? "غیرفعال" : "فعال"}
+                {banner.isActive ? "غیرفعال" : "فعال"}
               </button>
 
               <button

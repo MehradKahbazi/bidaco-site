@@ -5,7 +5,7 @@ import { requireAdminPermission } from "@/lib/auth/permissions";
  * Renders the administrative banners list.
  */
 export default async function BannersPage() {
-  await requireAdminPermission("media.read");
+  await requireAdminPermission("banners.read");
 
   return <BannersTable />;
 }

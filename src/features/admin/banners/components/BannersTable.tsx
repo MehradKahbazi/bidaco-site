@@ -5,7 +5,11 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 
 import type { AdminBanner } from "../types/banner.types";
-import { mockBanners } from "../data/banners.mock";
+import {
+  useAdminBanners,
+  useDeleteAdminBanner,
+  useUpdateAdminBanner,
+} from "../hooks/use-banners";
 
 import BannerStats from "./banners-table/BannerStats";
 import BannerFilters from "./banners-table/BannerFilters";
@@ -19,23 +23,31 @@ import type {
 } from "./banners-table/banners-table.types";
 
 /**
- * Manages banner listing state, filtering, statistics, and local actions.
+ * Manages the administrative banner list and its API-backed actions.
  *
- * Presentation is delegated to smaller components so the list can later
- * be connected to the administrative banner API without changing its layout.
- *
- * @returns The administrative banner management interface.
+ * @returns The banner management interface.
  */
 export default function BannersTable() {
-  const [banners, setBanners] = useState<AdminBanner[]>(mockBanners);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<BannerStatusFilter>("all");
   const [placementFilter, setPlacementFilter] =
     useState<BannerPlacementFilter>("all");
   const [deleteTarget, setDeleteTarget] = useState<AdminBanner | null>(null);
+  const [actionError, setActionError] = useState("");
+
+  const {
+    data: banners = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useAdminBanners();
+
+  const updateMutation = useUpdateAdminBanner();
+  const deleteMutation = useDeleteAdminBanner();
 
   /**
-   * Applies the selected filters and sorts matching banners by display order.
+   * Applies client-side filters and sorts banners by display order.
    */
   const filteredBanners = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -69,24 +81,29 @@ export default function BannersTable() {
   ).length;
 
   /**
-   * Toggles the local publication state of a banner.
+   * Updates the publication flag of a banner through the API.
    *
    * @param id - Identifier of the banner to update.
    */
-  const handleToggleStatus = (id: number) => {
-    setBanners((current) =>
-      current.map((banner) => {
-        if (banner.id !== id) return banner;
+  const handleToggleStatus = async (id: number) => {
+    const banner = banners.find((item) => item.id === id);
 
-        const isActive = !banner.isActive;
+    if (!banner || updateMutation.isPending) return;
 
-        return {
-          ...banner,
-          isActive,
-          status: isActive ? "active" : "inactive",
-        };
-      }),
-    );
+    setActionError("");
+
+    try {
+      await updateMutation.mutateAsync({
+        id,
+        payload: { isActive: !banner.isActive },
+      });
+    } catch (mutationError) {
+      setActionError(
+        mutationError instanceof Error
+          ? mutationError.message
+          : "تغییر وضعیت بنر انجام نشد.",
+      );
+    }
   };
 
   /**
@@ -95,24 +112,33 @@ export default function BannersTable() {
    * @param banner - Banner selected for deletion.
    */
   const handleDeleteRequest = (banner: AdminBanner) => {
+    setActionError("");
     setDeleteTarget(banner);
   };
 
   /**
-   * Removes the confirmed banner from the local mock collection.
+   * Deletes the selected banner through the API.
    */
-  const handleDeleteConfirm = () => {
-    if (!deleteTarget) return;
+  const handleDeleteConfirm = async () => {
+    if (!deleteTarget || deleteMutation.isPending) return;
 
-    setBanners((current) =>
-      current.filter((banner) => banner.id !== deleteTarget.id),
-    );
+    setActionError("");
 
-    setDeleteTarget(null);
+    try {
+      await deleteMutation.mutateAsync(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch (mutationError) {
+      setActionError(
+        mutationError instanceof Error
+          ? mutationError.message
+          : "حذف بنر انجام نشد.",
+      );
+    }
   };
 
-  /** Closes the deletion dialog without modifying the banner collection. */
+  /** Closes the deletion dialog without modifying server data. */
   const handleDeleteCancel = () => {
+    if (deleteMutation.isPending) return;
     setDeleteTarget(null);
   };
 
@@ -139,6 +165,16 @@ export default function BannersTable() {
         </Link>
       </div>
 
+      {/* API action feedback */}
+      {actionError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          {actionError}
+        </div>
+      )}
+
       {/* Banner statistics */}
       <BannerStats
         total={banners.length}
@@ -156,18 +192,54 @@ export default function BannersTable() {
         onPlacementChange={setPlacementFilter}
       />
 
-      {/* Responsive banner lists */}
-      <BannersDesktopTable
-        banners={filteredBanners}
-        onToggleStatus={handleToggleStatus}
-        onDelete={handleDeleteRequest}
-      />
+      {/* Loading state */}
+      {isLoading && (
+        <div
+          role="status"
+          className="rounded-2xl border border-[#eae9e3] bg-white px-5 py-12 text-center text-sm text-gray-500"
+        >
+          در حال دریافت بنرها...
+        </div>
+      )}
 
-      <BannersMobileList
-        banners={filteredBanners}
-        onToggleStatus={handleToggleStatus}
-        onDelete={handleDeleteRequest}
-      />
+      {/* Query error state */}
+      {isError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-white px-5 py-8 text-center"
+        >
+          <p className="text-sm text-red-600">
+            {error instanceof Error
+              ? error.message
+              : "دریافت فهرست بنرها با خطا مواجه شد."}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => refetch()}
+            className="mt-4 rounded-xl bg-[#123f35] px-4 py-2.5 text-sm text-white hover:bg-[#1b5547]"
+          >
+            تلاش مجدد
+          </button>
+        </div>
+      )}
+
+      {/* Responsive banner lists */}
+      {!isLoading && !isError && (
+        <>
+          <BannersDesktopTable
+            banners={filteredBanners}
+            onToggleStatus={handleToggleStatus}
+            onDelete={handleDeleteRequest}
+          />
+
+          <BannersMobileList
+            banners={filteredBanners}
+            onToggleStatus={handleToggleStatus}
+            onDelete={handleDeleteRequest}
+          />
+        </>
+      )}
 
       {/* Delete confirmation */}
       <BannerDeleteDialog

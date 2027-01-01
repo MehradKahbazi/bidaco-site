@@ -5,7 +5,7 @@ import { requireAdminPermission } from "@/lib/auth/permissions";
  * Renders the banner creation form.
  */
 export default async function NewBannerPage() {
-  await requireAdminPermission("media.create");
+  await requireAdminPermission("banners.create");
 
   return <BannerForm mode="create" />;
 }
