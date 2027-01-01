@@ -1,9 +1,9 @@
-
 import { Suspense } from "react";
 
 import HeroSection from "@/features/home/components/HeroSection";
 import BenefitsSection from "@/features/home/components/BenefitsSection";
 import BulkPurchaseBanner from "@/features/home/components/BulkPurchaseBanner";
+import PublicBannerSection from "@/features/home/components/PublicBannerSection";
 import FeaturedProductsSkeleton from "@/features/home/components/FeaturedProductsSkeleton";
 
 import { CategorySection } from "@/features/categories";
@@ -31,9 +31,13 @@ export default function HomePage() {
         </Suspense>
       </div>
 
+      <PublicBannerSection placement="middle" />
+
       <BenefitsSection />
 
       <BulkPurchaseBanner />
+
+      <PublicBannerSection placement="bottom" />
     </main>
   );
 }
