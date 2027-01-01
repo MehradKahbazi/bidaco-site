@@ -1,17 +1,21 @@
 import Link from "next/link";
-import { Save } from "lucide-react";
+import { LoaderCircle, Save } from "lucide-react";
 
 type BannerFormActionsProps = {
   mode: "create" | "edit";
+  isSubmitting?: boolean;
 };
 
 /**
  * Renders the form submission and cancellation actions.
  *
- * @param props - Current form mode.
+ * @param props - Form mode and submission state.
  * @returns The banner form action controls.
  */
-export default function BannerFormActions({ mode }: BannerFormActionsProps) {
+export default function BannerFormActions({
+  mode,
+  isSubmitting = false,
+}: BannerFormActionsProps) {
   return (
     <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
       <Link
@@ -23,10 +27,20 @@ export default function BannerFormActions({ mode }: BannerFormActionsProps) {
 
       <button
         type="submit"
-        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123f35] px-5 py-3 text-sm font-medium text-white hover:bg-[#1b5547]"
+        disabled={isSubmitting}
+        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#123f35] px-5 py-3 text-sm font-medium text-white hover:bg-[#1b5547] disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <Save size={17} />
-        {mode === "create" ? "ایجاد بنر" : "ذخیره تغییرات"}
+        {isSubmitting ? (
+          <LoaderCircle size={17} className="animate-spin" />
+        ) : (
+          <Save size={17} />
+        )}
+
+        {isSubmitting
+          ? "در حال ذخیره..."
+          : mode === "create"
+            ? "ایجاد بنر"
+            : "ذخیره تغییرات"}
       </button>
     </div>
   );

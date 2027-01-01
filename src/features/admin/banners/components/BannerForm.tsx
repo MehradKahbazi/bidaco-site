@@ -3,13 +3,19 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 
 import type {
   AdminBanner,
   BannerPlacement,
-  BannerStatus,
+  CreateBannerPayload,
 } from "../types/banner.types";
+
+import {
+  useCreateAdminBanner,
+  useUpdateAdminBanner,
+} from "../hooks/use-banners";
 
 import BannerBasicInfoSection from "./banner-form/BannerBasicInfoSection";
 import BannerImagesSection from "./banner-form/BannerImagesSection";
@@ -38,15 +44,40 @@ type BannerFormProps = {
 };
 
 /**
- * Manages banner form state, media uploads, validation, and section composition.
+ * Converts a calendar date into an ISO timestamp at the selected UTC boundary.
+ *
+ * @param date - Calendar date in YYYY-MM-DD format.
+ * @param boundary - Start or end of the selected calendar day.
+ * @returns ISO timestamp, or null when no date was selected.
+ */
+function toScheduleTimestamp(
+  date: string,
+  boundary: "start" | "end",
+): string | null {
+  if (!date) {
+    return null;
+  }
+
+  const time = boundary === "start" ? "T00:00:00.000Z" : "T23:59:59.999Z";
+
+  return new Date(`${date}${time}`).toISOString();
+}
+
+/**
+ * Manages banner form state, media uploads, validation, and API submission.
  *
  * Desktop and mobile images are uploaded independently. Their media IDs are
- * retained separately because the backend expects media record identifiers.
+ * submitted to the backend instead of relying on image paths supplied by the UI.
  *
  * @param props - Form mode and optional existing banner data.
  * @returns The complete banner administration form.
  */
 export default function BannerForm({ mode, initialData }: BannerFormProps) {
+  const router = useRouter();
+
+  const createMutation = useCreateAdminBanner();
+  const updateMutation = useUpdateAdminBanner();
+
   const [title, setTitle] = useState(initialData?.title ?? "");
   const [description, setDescription] = useState(
     initialData?.description ?? "",
@@ -69,9 +100,7 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
   const [placement, setPlacement] = useState<BannerPlacement>(
     initialData?.placement ?? "hero",
   );
-  const [status, setStatus] = useState<BannerStatus>(
-    initialData?.status ?? "inactive",
-  );
+  const [isActive, setIsActive] = useState(initialData?.isActive ?? false);
   const [sortOrder, setSortOrder] = useState(
     String(initialData?.sortOrder ?? 0),
   );
@@ -83,11 +112,10 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
   );
   const [notice, setNotice] = useState("");
 
+  const isSubmitting = createMutation.isPending || updateMutation.isPending;
+
   /**
    * Uploads one image and stores its returned media identifier and path.
-   *
-   * The upload uses the existing same-origin media proxy, matching the
-   * established product media upload flow.
    *
    * @param target - Banner image slot being updated.
    * @param file - Image selected by the administrator.
@@ -147,14 +175,20 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
   };
 
   /**
-   * Validates the current banner values before submission.
+   * Validates form values and submits the banner to the appropriate API.
    *
-   * The final API request is connected in the next integration step.
+   * Schedule dates are sent as UTC calendar-day boundaries so the selected
+   * dates remain consistent when the backend parses the ISO timestamps.
    *
    * @param event - Native form submission event.
    */
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setNotice("");
+
+    if (isSubmitting) {
+      return;
+    }
 
     if (uploadingTarget !== null) {
       setNotice("لطفاً تا پایان آپلود تصویر صبر کنید.");
@@ -176,7 +210,13 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
       return;
     }
 
-    if (!Number.isInteger(Number(sortOrder)) || Number(sortOrder) < 0) {
+    const parsedSortOrder = Number(sortOrder);
+
+    if (
+      !Number.isInteger(parsedSortOrder) ||
+      parsedSortOrder < 0 ||
+      sortOrder.trim() === ""
+    ) {
       setNotice("ترتیب نمایش باید یک عدد صحیح غیرمنفی باشد.");
       return;
     }
@@ -186,16 +226,45 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
       return;
     }
 
-    if (status === "scheduled" && (!startDate || !endDate)) {
-      setNotice("برای بنر زمان‌بندی‌شده، تاریخ شروع و پایان لازم است.");
-      return;
-    }
+    const payload: CreateBannerPayload = {
+      title: title.trim(),
+      description: description.trim() || null,
+      link: link.trim() || null,
+      placement,
+      desktopMediaId,
+      mobileMediaId,
+      isActive,
+      sortOrder: parsedSortOrder,
+      startsAt: toScheduleTimestamp(startDate, "start"),
+      endsAt: toScheduleTimestamp(endDate, "end"),
+    };
 
-    setNotice(
-      mode === "create"
-        ? "اطلاعات فرم و تصاویر آماده است. اتصال ذخیره‌سازی در مرحله بعد انجام می‌شود."
-        : "اطلاعات فرم و تصاویر آماده است. اتصال ذخیره‌سازی در مرحله بعد انجام می‌شود.",
-    );
+    try {
+      if (mode === "create") {
+        await createMutation.mutateAsync(payload);
+        setNotice("بنر با موفقیت ایجاد شد.");
+      } else {
+        if (!initialData) {
+          throw new Error("اطلاعات بنر برای ویرایش در دسترس نیست.");
+        }
+
+        await updateMutation.mutateAsync({
+          id: initialData.id,
+          payload,
+        });
+
+        setNotice("تغییرات بنر با موفقیت ذخیره شد.");
+      }
+
+      router.push("/admin/banners");
+      router.refresh();
+    } catch (submissionError) {
+      setNotice(
+        submissionError instanceof Error
+          ? submissionError.message
+          : "ذخیره اطلاعات بنر با خطا مواجه شد.",
+      );
+    }
   };
 
   return (
@@ -252,10 +321,10 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
           <BannerSettingsSection
             placement={placement}
             sortOrder={sortOrder}
-            status={status}
+            isActive={isActive}
             onPlacementChange={setPlacement}
             onSortOrderChange={setSortOrder}
-            onStatusChange={setStatus}
+            onIsActiveChange={setIsActive}
           />
 
           <BannerScheduleSection
@@ -269,7 +338,10 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
         <div className="space-y-3 xl:col-span-2">
           <BannerFormNotice message={notice} />
 
-          <BannerFormActions mode={mode} />
+          <BannerFormActions
+            mode={mode}
+            isSubmitting={isSubmitting || uploadingTarget !== null}
+          />
         </div>
       </form>
     </div>

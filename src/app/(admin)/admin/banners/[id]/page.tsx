@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 
-import BannerForm from "@/features/admin/banners/components/BannerForm";
-import { mockBanners } from "@/features/admin/banners/data/banners.mock";
+import BannerEditPage from "@/features/admin/banners/components/BannerEditPage";
 import { requireAdminPermission } from "@/lib/auth/permissions";
 
 type PageProps = {
@@ -9,10 +8,12 @@ type PageProps = {
 };
 
 /**
- * Renders the banner editing form.
+ * Renders the banner editing page after validating the administrator's access.
+ *
+ * Banner data is retrieved by the client-side query after the page mounts.
  *
  * @param props - Dynamic route parameters.
- * @returns Banner editing form.
+ * @returns The banner editing page.
  */
 export default async function EditBannerPage({ params }: PageProps) {
   await requireAdminPermission("banners.read");
@@ -20,15 +21,9 @@ export default async function EditBannerPage({ params }: PageProps) {
   const { id } = await params;
   const bannerId = Number(id);
 
-  if (!Number.isInteger(bannerId) || bannerId <= 0) {
+  if (!Number.isSafeInteger(bannerId) || bannerId < 1) {
     notFound();
   }
 
-  const banner = mockBanners.find((item) => item.id === bannerId);
-
-  if (!banner) {
-    notFound();
-  }
-
-  return <BannerForm mode="edit" initialData={banner} />;
+  return <BannerEditPage bannerId={bannerId} />;
 }
