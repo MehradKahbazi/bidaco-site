@@ -1,5 +1,8 @@
 import FormField from "./FormField";
 
+/**
+ * Defines the optional date range used to schedule banner visibility.
+ */
 type BannerScheduleSectionProps = {
   startDate: string;
   endDate: string;
@@ -45,7 +48,8 @@ export default function BannerScheduleSection({
         </FormField>
 
         <p className="text-xs leading-6 text-gray-400">
-          برای وضعیت زمان‌بندی‌شده، وارد کردن هر دو تاریخ الزامی است.
+          تعیین تاریخ شروع و پایان اختیاری است. بنر فقط در بازه زمانی تعیین‌شده
+          نمایش داده می‌شود.
         </p>
       </div>
     </section>

@@ -205,9 +205,32 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
       return;
     }
 
-    if (link.trim() && !/^(\/(?!\/)|https?:\/\/)/i.test(link.trim())) {
-      setNotice("لینک مقصد باید با / یا آدرس کامل HTTP شروع شود.");
-      return;
+    const normalizedLink = link.trim();
+
+    if (normalizedLink) {
+      const isInternalLink =
+        normalizedLink.startsWith("/") &&
+        !normalizedLink.startsWith("//") &&
+        !normalizedLink.startsWith("/\\");
+
+      let isExternalLink = false;
+
+      try {
+        const parsedUrl = new URL(normalizedLink);
+
+        isExternalLink =
+          (parsedUrl.protocol === "http:" || parsedUrl.protocol === "https:") &&
+          Boolean(parsedUrl.hostname);
+      } catch {
+        isExternalLink = false;
+      }
+
+      if (!isInternalLink && !isExternalLink) {
+        setNotice(
+          "لینک مقصد باید یک مسیر داخلی معتبر یا آدرس HTTP/HTTPS باشد.",
+        );
+        return;
+      }
     }
 
     const parsedSortOrder = Number(sortOrder);
@@ -229,7 +252,7 @@ export default function BannerForm({ mode, initialData }: BannerFormProps) {
     const payload: CreateBannerPayload = {
       title: title.trim(),
       description: description.trim() || null,
-      link: link.trim() || null,
+      link: normalizedLink || null,
       placement,
       desktopMediaId,
       mobileMediaId,
